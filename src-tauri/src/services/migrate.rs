@@ -90,9 +90,14 @@ mod path_guard_tests {
 
     #[test]
     fn accepts_absolute_pair() {
+        let (source, target) = if cfg!(windows) {
+            (r"C:\cache", r"K:\Docker")
+        } else {
+            ("/tmp/cache", "/tmp/docker")
+        };
         assert!(ensure_absolute_paths(
-            std::path::Path::new(r"C:\cache"),
-            std::path::Path::new(r"K:\Docker"),
+            std::path::Path::new(source),
+            std::path::Path::new(target),
         )
         .is_ok());
     }

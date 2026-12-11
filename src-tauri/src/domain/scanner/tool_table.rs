@@ -220,11 +220,19 @@ mod tests {
     use super::*;
 
     #[test]
-    fn table_covers_fifteen_tools() {
+    fn table_covers_every_tool_of_current_os() {
         let table = tool_table();
-        assert_eq!(table.len(), 15);
+        let expected = crate::domain::scanner::specs::load()
+            .tools
+            .iter()
+            .filter(|t| t.os == crate::domain::scanner::specs::current_os())
+            .count();
+        assert_eq!(table.len(), expected);
     }
 
+    // Docker only has a windows spec entry; its capability is undefined on
+    // other platforms (the tool table filters by OS).
+    #[cfg(windows)]
     #[test]
     fn docker_supports_official_config() {
         let cap = capability_for(ToolType::Docker).unwrap();

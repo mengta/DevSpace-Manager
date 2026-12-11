@@ -91,18 +91,23 @@ fn detect_installation(
 }
 
 fn which(exe: &str) -> Option<String> {
-    let candidates = if exe.ends_with(".exe") {
+    let path_var = std::env::var("PATH").ok()?;
+    let sep = if cfg!(windows) { ';' } else { ':' };
+    let candidates: Vec<String> = if exe.ends_with(".exe") {
         vec![exe.to_string()]
-    } else {
+    } else if cfg!(windows) {
         vec![format!("{}.exe", exe), exe.to_string()]
+    } else {
+        vec![exe.to_string()]
     };
-    if let Ok(path_var) = std::env::var("PATH") {
-        for dir in path_var.split(';') {
-            for cand in &candidates {
-                let full = PathBuf::from(dir).join(cand);
-                if full.is_file() {
-                    return Some(full.to_string_lossy().to_string());
-                }
+    for dir in path_var.split(sep) {
+        if dir.is_empty() {
+            continue;
+        }
+        for cand in &candidates {
+            let full = PathBuf::from(dir).join(cand);
+            if full.is_file() {
+                return Some(full.to_string_lossy().to_string());
             }
         }
     }
@@ -132,11 +137,16 @@ mod tests {
     use super::*;
 
     #[tokio::test]
-    async fn scan_default_returns_fifteen_envs() {
+    async fn scan_default_returns_per_os_envs() {
         let envs = scan_default(5).await.unwrap();
-        // Every tool in the spec yields an environment entry; uninstalled ones
-        // simply have no version/paths.
-        assert_eq!(envs.len(), 15);
+        // Every tool with an entry for the current OS yields an environment
+        // entry; uninstalled ones simply have no version/paths.
+        let expected = crate::domain::scanner::specs::load()
+            .tools
+            .iter()
+            .filter(|t| t.os == crate::domain::scanner::specs::current_os())
+            .count();
+        assert_eq!(envs.len(), expected);
     }
 
     #[test]
