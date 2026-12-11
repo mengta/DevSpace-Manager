@@ -131,12 +131,21 @@ pub fn mark_used(snapshot: &mut RollbackSnapshot) {
 }
 
 fn is_reparse_point(path: &Path) -> bool {
-    use std::os::windows::fs::MetadataExt;
-    let Ok(meta) = std::fs::symlink_metadata(path) else {
-        return false;
-    };
-    const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x00000400;
-    (meta.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT) != 0
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::MetadataExt;
+        const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x00000400;
+        std::fs::symlink_metadata(path)
+            .map(|m| (m.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT) != 0)
+            .unwrap_or(false)
+    }
+    #[cfg(not(windows))]
+    {
+        // On Unix, symlinks are detected via the file type directly.
+        std::fs::symlink_metadata(path)
+            .map(|m| m.file_type().is_symlink())
+            .unwrap_or(false)
+    }
 }
 
 #[cfg(test)]

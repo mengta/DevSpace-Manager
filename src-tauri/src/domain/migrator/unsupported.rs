@@ -1,4 +1,6 @@
-use crate::domain::migrator::strategy::{MigrationContext, MigrationOutput, MigrationStrategy};
+use crate::domain::migrator::strategy::{
+    MigrationContext, MigrationMethod, MigrationOutput, MigrationStrategy,
+};
 use crate::error::AppResult;
 
 /// Placeholder strategy for platforms where a given method is unavailable
@@ -7,6 +9,10 @@ use crate::error::AppResult;
 pub struct UnsupportedStrategy;
 
 impl MigrationStrategy for UnsupportedStrategy {
+    fn method(&self) -> MigrationMethod {
+        MigrationMethod::Junction
+    }
+
     fn execute(&self, _ctx: &MigrationContext) -> AppResult<MigrationOutput> {
         Err(crate::error::AppError::FsUnsupported(
             "该迁移策略仅支持 Windows/NTFS".into(),

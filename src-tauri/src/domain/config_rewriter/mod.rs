@@ -43,7 +43,20 @@ pub fn rewrite_config(
         ToolType::Npm => npm::rewrite(source, target),
         ToolType::Pnpm => pnpm::rewrite(source, target),
         ToolType::Python => pip::rewrite(source, target),
-        ToolType::Cargo => cargo::rewrite(source, target),
+        ToolType::Cargo => {
+            // cargo.rs uses the Windows registry; cfg is not allowed on match
+            // arms, so the platform split lives inside the block.
+            #[cfg(windows)]
+            {
+                cargo::rewrite(source, target)
+            }
+            #[cfg(not(windows))]
+            {
+                Err(AppError::FsUnsupported(
+                    "Cargo 环境改写仅支持 Windows（注册表 CARGO_HOME）".into(),
+                ))
+            }
+        }
         ToolType::Wsl => wsl::rewrite(source, target),
         // Cleanup-only tools have no official config to rewrite.
         ToolType::HuggingFace

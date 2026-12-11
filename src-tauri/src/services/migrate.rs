@@ -333,8 +333,17 @@ fn handle_source(
             }
             match method {
                 MigrationMethod::Junction => {
-                    std::fs::create_dir_all(source)?;
-                    crate::infra::winapi::junction::create_junction(source, target)
+                    #[cfg(windows)]
+                    {
+                        std::fs::create_dir_all(source)?;
+                        crate::infra::winapi::junction::create_junction(source, target)
+                    }
+                    #[cfg(not(windows))]
+                    {
+                        Err(AppError::FsUnsupported(
+                            "Junction 仅支持 Windows/NTFS".into(),
+                        ))
+                    }
                 }
                 MigrationMethod::Symlink => {
                     crate::infra::winapi::symlink::create_symlink(source, target, true)
