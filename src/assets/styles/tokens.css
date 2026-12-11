@@ -1,0 +1,92 @@
+:root {
+  /* Surfaces (VS Code dark) */
+  --bg-base: #1e1e1e;
+  --bg-surface: #252526;
+  --bg-surface-2: #2d2d2d;
+  --bg-elevated: #333333;
+  --bg-hover: #2a2d2e;
+  --bg-active: #094771;
+
+  /* Borders */
+  --border-default: #3c3c3c;
+  --border-strong: #4d4d4d;
+  --border-focus: #007acc;
+
+  /* Text */
+  --text-primary: #d4d4d4;
+  --text-secondary: #9d9d9d;
+  --text-muted: #6e6e6e;
+  --text-bright: #ffffff;
+  --text-link: #3794ff;
+
+  /* Accent / status */
+  --accent: #007acc;
+  --accent-hover: #1f8ad2;
+  --success: #4ec9b0;
+  --warning: #dcdcaa;
+  --danger: #f48771;
+  --info: #569cd6;
+
+  /* Spacing scale */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+
+  /* Radius */
+  --radius-sm: 3px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+
+  /* Typography */
+  --font-sans: "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  --font-mono: "Cascadia Code", "Consolas", "Courier New", monospace;
+  --font-size-xs: 11px;
+  --font-size-sm: 12px;
+  --font-size-base: 13px;
+  --font-size-lg: 15px;
+  --font-size-xl: 18px;
+  --font-size-2xl: 22px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  margin: 0;
+  padding: 0;
+  height: 100vh;
+  overflow: hidden;
+}
+
+body {
+  background: var(--bg-base);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: var(--font-size-base);
+  -webkit-font-smoothing: antialiased;
+}
+
+button {
+  font-family: inherit;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: var(--bg-base);
+}
+::-webkit-scrollbar-thumb {
+  background: #424242;
+  border-radius: 5px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #4f4f4f;
+}

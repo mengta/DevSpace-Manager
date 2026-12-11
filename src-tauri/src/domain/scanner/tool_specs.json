@@ -1,0 +1,520 @@
+{
+  "version": 3,
+  "updated_at": 0,
+  "tools": [
+    {
+      "tool": "Docker", "os": "windows", "display_name": "Docker",
+      "executable": "docker", "supports_official_config": true,
+      "dirs": [
+        { "dir_type": "Data", "path": "%LOCALAPPDATA%\\Docker", "env_override": null, "config_key": "data-root" }
+      ],
+      "env_setup_shell": null,
+      "verify_shell": "docker info",
+      "verify_expect_contains": null,
+      "cleanups": [
+        { "strategy": "shell", "max_age_days": null, "shell": "docker system prune -f", "dirs": null },
+        { "strategy": "shell", "max_age_days": null, "shell": "docker builder prune -f", "dirs": null }
+      ]
+    },
+    {
+      "tool": "Maven", "os": "windows", "display_name": "Maven",
+      "executable": "mvn", "supports_official_config": true,
+      "dirs": [
+        { "dir_type": "Dependency", "path": "%USERPROFILE%\\.m2\\repository", "env_override": null, "config_key": "localRepository" }
+      ],
+      "env_setup_shell": null,
+      "verify_shell": "mvn help:evaluate -Dexpression=settings.localRepository -q -DforceStdout",
+      "verify_expect_contains": "{{target}}",
+      "cleanups": [
+        { "strategy": "delete_stale", "max_age_days": 30, "shell": null, "dirs": null }
+      ]
+    },
+    {
+      "tool": "Gradle", "os": "windows", "display_name": "Gradle",
+      "executable": "gradle", "supports_official_config": true,
+      "dirs": [
+        { "dir_type": "Cache", "path": "%USERPROFILE%\\.gradle", "env_override": "GRADLE_USER_HOME", "config_key": "gradle.user.home" }
+      ],
+      "env_setup_shell": null,
+      "verify_shell": "gradle -v",
+      "verify_expect_contains": null,
+      "cleanups": [
+        { "strategy": "delete_stale", "max_age_days": 30, "shell": null, "dirs": null }
+      ]
+    },
+    {
+      "tool": "Node", "os": "windows", "display_name": "Node.js",
+      "executable": "node", "supports_official_config": false,
+      "dirs": [],
+      "env_setup_shell": null,
+      "verify_shell": "node -v",
+      "verify_expect_contains": null,
+      "cleanups": []
+    },
+    {
+      "tool": "Npm", "os": "windows", "display_name": "npm",
+      "executable": "npm", "supports_official_config": true,
+      "dirs": [
+        { "dir_type": "Cache", "path": "%APPDATA%\\npm-cache", "env_override": "npm_config_cache", "config_key": "cache" },
+        { "dir_type": "Dependency", "path": "%APPDATA%\\npm", "env_override": "npm_config_prefix", "config_key": "prefix" }
+      ],
+      "env_setup_shell": null,
+      "verify_shell": "npm -v",
+      "verify_expect_contains": null,
+      "cleanups": [
+        { "strategy": "shell", "max_age_days": null, "shell": "npm cache clean --force", "dirs": null },
+        { "strategy": "delete_stale", "max_age_days": 30, "shell": null, "dirs": null }
+      ]
+    },
+    {
+      "tool": "Pnpm", "os": "windows", "display_name": "pnpm",
+      "executable": "pnpm", "supports_official_config": true,
+      "dirs": [
+        { "dir_type": "Cache", "path": "%LOCALAPPDATA%\\pnpm\\store", "env_override": "PNPM_HOME", "config_key": "store-dir" }
+      ],
+      "env_setup_shell": null,
+      "verify_shell": "pnpm store path",
+      "verify_expect_contains": "{{target}}",
+      "cleanups": [
+        { "strategy": "shell", "max_age_days": null, "shell": "pnpm store prune", "dirs": null }
+      ]
+    },
+    {
+      "tool": "Python", "os": "windows", "display_name": "Python",
+      "executable": "python", "supports_official_config": true,
+      "dirs": [
+        { "dir_type": "Cache", "path": "%LOCALAPPDATA%\\pip\\Cache", "env_override": "PIP_CACHE_DIR", "config_key": "cache-dir" }
+      ],
+      "env_setup_shell": null,
+      "verify_shell": "python --version",
+      "verify_expect_contains": null,
+      "cleanups": [
+        { "strategy": "delete_stale", "max_age_days": 30, "shell": null, "dirs": null }
+      ]
+    },
+    {
+      "tool": "Cargo", "os": "windows", "display_name": "Rust / Cargo",
+      "executable": "cargo", "supports_official_config": true,
+      "dirs": [
+        { "dir_type": "Cache", "path": "%USERPROFILE%\\.cargo\\registry", "env_override": "CARGO_HOME", "config_key": "CARGO_HOME" }
+      ],
+      "env_setup_shell": null,
+      "verify_shell": "cargo --version",
+      "verify_expect_contains": null,
+      "cleanups": [
+        { "strategy": "delete_stale", "max_age_days": 30, "shell": null, "dirs": null }
+      ]
+    },
+    {
+      "tool": "Wsl", "os": "windows", "display_name": "WSL",
+      "executable": "wsl", "supports_official_config": true,
+      "dirs": [
+        { "dir_type": "Data", "path": "%LOCALAPPDATA%\\Packages\\CanonicalGroupLimited.UbuntuonWindows_79rhkp1fndgsc\\LocalState", "env_override": null, "config_key": null }
+      ],
+      "env_setup_shell": null,
+      "verify_shell": "wsl --status",
+      "verify_expect_contains": null,
+      "cleanups": []
+    },
+    {
+      "tool": "HuggingFace", "os": "windows", "display_name": "Hugging Face",
+      "executable": null, "supports_official_config": false,
+      "dirs": [],
+      "env_setup_shell": null,
+      "verify_shell": null,
+      "verify_expect_contains": null,
+      "cleanups": [
+        { "strategy": "delete_stale", "max_age_days": 90, "shell": null, "dirs": ["%USERPROFILE%\\.cache\\huggingface"] }
+      ]
+    },
+    {
+      "tool": "Go", "os": "windows", "display_name": "Go",
+      "executable": "go", "supports_official_config": false,
+      "dirs": [
+        { "dir_type": "Cache", "path": "%USERPROFILE%\\go\\pkg\\mod", "env_override": null, "config_key": null }
+      ],
+      "env_setup_shell": null,
+      "verify_shell": "go version",
+      "verify_expect_contains": null,
+      "cleanups": [
+        { "strategy": "shell", "max_age_days": null, "shell": "go clean -modcache", "dirs": null }
+      ]
+    },
+    {
+      "tool": "Playwright", "os": "windows", "display_name": "Playwright",
+      "executable": null, "supports_official_config": false,
+      "dirs": [
+        { "dir_type": "Cache", "path": "%LOCALAPPDATA%\\ms-playwright", "env_override": null, "config_key": null }
+      ],
+      "env_setup_shell": null,
+      "verify_shell": null,
+      "verify_expect_contains": null,
+      "cleanups": [
+        { "strategy": "delete_stale", "max_age_days": 60, "shell": null, "dirs": null }
+      ]
+    },
+    {
+      "tool": "Uv", "os": "windows", "display_name": "uv",
+      "executable": "uv", "supports_official_config": false,
+      "dirs": [
+        { "dir_type": "Cache", "path": "%LOCALAPPDATA%\\uv\\cache", "env_override": null, "config_key": null }
+      ],
+      "env_setup_shell": null,
+      "verify_shell": "uv --version",
+      "verify_expect_contains": null,
+      "cleanups": [
+        { "strategy": "shell", "max_age_days": null, "shell": "uv cache clean", "dirs": null }
+      ]
+    },
+    {
+      "tool": "Yarn", "os": "windows", "display_name": "Yarn",
+      "executable": "yarn", "supports_official_config": false,
+      "dirs": [
+        { "dir_type": "Cache", "path": "%LOCALAPPDATA%\\Yarn\\Cache", "env_override": null, "config_key": null }
+      ],
+      "env_setup_shell": null,
+      "verify_shell": "yarn --version",
+      "verify_expect_contains": null,
+      "cleanups": [
+        { "strategy": "shell", "max_age_days": null, "shell": "yarn cache clean", "dirs": null }
+      ]
+    },
+    {
+      "tool": "Temp", "os": "windows", "display_name": "系统临时目录",
+      "executable": null, "supports_official_config": false,
+      "dirs": [],
+      "env_setup_shell": null,
+      "verify_shell": null,
+      "verify_expect_contains": null,
+      "cleanups": [
+        { "strategy": "delete_stale", "max_age_days": 30, "shell": null, "dirs": ["%TEMP%"] }
+      ]
+    },
+
+    {
+      "tool": "Maven", "os": "linux", "display_name": "Maven",
+      "executable": "mvn", "supports_official_config": true,
+      "dirs": [
+        { "dir_type": "Dependency", "path": "%HOME%/.m2/repository", "env_override": null, "config_key": "localRepository" }
+      ],
+      "env_setup_shell": null,
+      "verify_shell": "mvn help:evaluate -Dexpression=settings.localRepository -q -DforceStdout",
+      "verify_expect_contains": "{{target}}",
+      "cleanups": [
+        { "strategy": "delete_stale", "max_age_days": 30, "shell": null, "dirs": null }
+      ]
+    },
+    {
+      "tool": "Gradle", "os": "linux", "display_name": "Gradle",
+      "executable": "gradle", "supports_official_config": true,
+      "dirs": [
+        { "dir_type": "Cache", "path": "%HOME%/.gradle", "env_override": "GRADLE_USER_HOME", "config_key": "gradle.user.home" }
+      ],
+      "env_setup_shell": null,
+      "verify_shell": "gradle -v",
+      "verify_expect_contains": null,
+      "cleanups": [
+        { "strategy": "delete_stale", "max_age_days": 30, "shell": null, "dirs": null }
+      ]
+    },
+    {
+      "tool": "Node", "os": "linux", "display_name": "Node.js",
+      "executable": "node", "supports_official_config": false,
+      "dirs": [],
+      "env_setup_shell": null,
+      "verify_shell": "node -v",
+      "verify_expect_contains": null,
+      "cleanups": []
+    },
+    {
+      "tool": "Npm", "os": "linux", "display_name": "npm",
+      "executable": "npm", "supports_official_config": true,
+      "dirs": [
+        { "dir_type": "Cache", "path": "%HOME%/.npm", "env_override": "npm_config_cache", "config_key": "cache" }
+      ],
+      "env_setup_shell": null,
+      "verify_shell": "npm -v",
+      "verify_expect_contains": null,
+      "cleanups": [
+        { "strategy": "shell", "max_age_days": null, "shell": "npm cache clean --force", "dirs": null },
+        { "strategy": "delete_stale", "max_age_days": 30, "shell": null, "dirs": null }
+      ]
+    },
+    {
+      "tool": "Pnpm", "os": "linux", "display_name": "pnpm",
+      "executable": "pnpm", "supports_official_config": true,
+      "dirs": [
+        { "dir_type": "Cache", "path": "%HOME%/.local/share/pnpm/store", "env_override": "PNPM_HOME", "config_key": "store-dir" }
+      ],
+      "env_setup_shell": null,
+      "verify_shell": "pnpm store path",
+      "verify_expect_contains": "{{target}}",
+      "cleanups": [
+        { "strategy": "shell", "max_age_days": null, "shell": "pnpm store prune", "dirs": null }
+      ]
+    },
+    {
+      "tool": "Python", "os": "linux", "display_name": "Python",
+      "executable": "python", "supports_official_config": true,
+      "dirs": [
+        { "dir_type": "Cache", "path": "%HOME%/.cache/pip", "env_override": "PIP_CACHE_DIR", "config_key": "cache-dir" }
+      ],
+      "env_setup_shell": null,
+      "verify_shell": "python --version",
+      "verify_expect_contains": null,
+      "cleanups": [
+        { "strategy": "delete_stale", "max_age_days": 30, "shell": null, "dirs": null }
+      ]
+    },
+    {
+      "tool": "Cargo", "os": "linux", "display_name": "Rust / Cargo",
+      "executable": "cargo", "supports_official_config": true,
+      "dirs": [
+        { "dir_type": "Cache", "path": "%HOME%/.cargo/registry", "env_override": "CARGO_HOME", "config_key": "CARGO_HOME" }
+      ],
+      "env_setup_shell": null,
+      "verify_shell": "cargo --version",
+      "verify_expect_contains": null,
+      "cleanups": [
+        { "strategy": "delete_stale", "max_age_days": 30, "shell": null, "dirs": null }
+      ]
+    },
+    {
+      "tool": "HuggingFace", "os": "linux", "display_name": "Hugging Face",
+      "executable": null, "supports_official_config": false,
+      "dirs": [],
+      "env_setup_shell": null,
+      "verify_shell": null,
+      "verify_expect_contains": null,
+      "cleanups": [
+        { "strategy": "delete_stale", "max_age_days": 90, "shell": null, "dirs": ["%HOME%/.cache/huggingface"] }
+      ]
+    },
+    {
+      "tool": "Go", "os": "linux", "display_name": "Go",
+      "executable": "go", "supports_official_config": false,
+      "dirs": [
+        { "dir_type": "Cache", "path": "%HOME%/go/pkg/mod", "env_override": null, "config_key": null }
+      ],
+      "env_setup_shell": null,
+      "verify_shell": "go version",
+      "verify_expect_contains": null,
+      "cleanups": [
+        { "strategy": "shell", "max_age_days": null, "shell": "go clean -modcache", "dirs": null }
+      ]
+    },
+    {
+      "tool": "Playwright", "os": "linux", "display_name": "Playwright",
+      "executable": null, "supports_official_config": false,
+      "dirs": [
+        { "dir_type": "Cache", "path": "%HOME%/.cache/ms-playwright", "env_override": null, "config_key": null }
+      ],
+      "env_setup_shell": null,
+      "verify_shell": null,
+      "verify_expect_contains": null,
+      "cleanups": [
+        { "strategy": "delete_stale", "max_age_days": 60, "shell": null, "dirs": null }
+      ]
+    },
+    {
+      "tool": "Uv", "os": "linux", "display_name": "uv",
+      "executable": "uv", "supports_official_config": false,
+      "dirs": [
+        { "dir_type": "Cache", "path": "%HOME%/.cache/uv", "env_override": null, "config_key": null }
+      ],
+      "env_setup_shell": null,
+      "verify_shell": "uv --version",
+      "verify_expect_contains": null,
+      "cleanups": [
+        { "strategy": "shell", "max_age_days": null, "shell": "uv cache clean", "dirs": null }
+      ]
+    },
+    {
+      "tool": "Yarn", "os": "linux", "display_name": "Yarn",
+      "executable": "yarn", "supports_official_config": false,
+      "dirs": [
+        { "dir_type": "Cache", "path": "%HOME%/.yarn/berry/cache", "env_override": null, "config_key": null }
+      ],
+      "env_setup_shell": null,
+      "verify_shell": "yarn --version",
+      "verify_expect_contains": null,
+      "cleanups": [
+        { "strategy": "shell", "max_age_days": null, "shell": "yarn cache clean", "dirs": null }
+      ]
+    },
+    {
+      "tool": "Temp", "os": "linux", "display_name": "System Temp",
+      "executable": null, "supports_official_config": false,
+      "dirs": [],
+      "env_setup_shell": null,
+      "verify_shell": null,
+      "verify_expect_contains": null,
+      "cleanups": [
+        { "strategy": "delete_stale", "max_age_days": 30, "shell": null, "dirs": ["%TMP%"] }
+      ]
+    },
+
+    {
+      "tool": "Maven", "os": "macos", "display_name": "Maven",
+      "executable": "mvn", "supports_official_config": true,
+      "dirs": [
+        { "dir_type": "Dependency", "path": "%HOME%/.m2/repository", "env_override": null, "config_key": "localRepository" }
+      ],
+      "env_setup_shell": null,
+      "verify_shell": "mvn help:evaluate -Dexpression=settings.localRepository -q -DforceStdout",
+      "verify_expect_contains": "{{target}}",
+      "cleanups": [
+        { "strategy": "delete_stale", "max_age_days": 30, "shell": null, "dirs": null }
+      ]
+    },
+    {
+      "tool": "Gradle", "os": "macos", "display_name": "Gradle",
+      "executable": "gradle", "supports_official_config": true,
+      "dirs": [
+        { "dir_type": "Cache", "path": "%HOME%/.gradle", "env_override": "GRADLE_USER_HOME", "config_key": "gradle.user.home" }
+      ],
+      "env_setup_shell": null,
+      "verify_shell": "gradle -v",
+      "verify_expect_contains": null,
+      "cleanups": [
+        { "strategy": "delete_stale", "max_age_days": 30, "shell": null, "dirs": null }
+      ]
+    },
+    {
+      "tool": "Node", "os": "macos", "display_name": "Node.js",
+      "executable": "node", "supports_official_config": false,
+      "dirs": [],
+      "env_setup_shell": null,
+      "verify_shell": "node -v",
+      "verify_expect_contains": null,
+      "cleanups": []
+    },
+    {
+      "tool": "Npm", "os": "macos", "display_name": "npm",
+      "executable": "npm", "supports_official_config": true,
+      "dirs": [
+        { "dir_type": "Cache", "path": "%HOME%/.npm", "env_override": "npm_config_cache", "config_key": "cache" }
+      ],
+      "env_setup_shell": null,
+      "verify_shell": "npm -v",
+      "verify_expect_contains": null,
+      "cleanups": [
+        { "strategy": "shell", "max_age_days": null, "shell": "npm cache clean --force", "dirs": null },
+        { "strategy": "delete_stale", "max_age_days": 30, "shell": null, "dirs": null }
+      ]
+    },
+    {
+      "tool": "Pnpm", "os": "macos", "display_name": "pnpm",
+      "executable": "pnpm", "supports_official_config": true,
+      "dirs": [
+        { "dir_type": "Cache", "path": "%HOME%/Library/pnpm/store", "env_override": "PNPM_HOME", "config_key": "store-dir" }
+      ],
+      "env_setup_shell": null,
+      "verify_shell": "pnpm store path",
+      "verify_expect_contains": "{{target}}",
+      "cleanups": [
+        { "strategy": "shell", "max_age_days": null, "shell": "pnpm store prune", "dirs": null }
+      ]
+    },
+    {
+      "tool": "Python", "os": "macos", "display_name": "Python",
+      "executable": "python", "supports_official_config": true,
+      "dirs": [
+        { "dir_type": "Cache", "path": "%HOME%/Library/Caches/pip", "env_override": "PIP_CACHE_DIR", "config_key": "cache-dir" }
+      ],
+      "env_setup_shell": null,
+      "verify_shell": "python --version",
+      "verify_expect_contains": null,
+      "cleanups": [
+        { "strategy": "delete_stale", "max_age_days": 30, "shell": null, "dirs": null }
+      ]
+    },
+    {
+      "tool": "Cargo", "os": "macos", "display_name": "Rust / Cargo",
+      "executable": "cargo", "supports_official_config": true,
+      "dirs": [
+        { "dir_type": "Cache", "path": "%HOME%/.cargo/registry", "env_override": "CARGO_HOME", "config_key": "CARGO_HOME" }
+      ],
+      "env_setup_shell": null,
+      "verify_shell": "cargo --version",
+      "verify_expect_contains": null,
+      "cleanups": [
+        { "strategy": "delete_stale", "max_age_days": 30, "shell": null, "dirs": null }
+      ]
+    },
+    {
+      "tool": "HuggingFace", "os": "macos", "display_name": "Hugging Face",
+      "executable": null, "supports_official_config": false,
+      "dirs": [],
+      "env_setup_shell": null,
+      "verify_shell": null,
+      "verify_expect_contains": null,
+      "cleanups": [
+        { "strategy": "delete_stale", "max_age_days": 90, "shell": null, "dirs": ["%HOME%/.cache/huggingface"] }
+      ]
+    },
+    {
+      "tool": "Go", "os": "macos", "display_name": "Go",
+      "executable": "go", "supports_official_config": false,
+      "dirs": [
+        { "dir_type": "Cache", "path": "%HOME%/go/pkg/mod", "env_override": null, "config_key": null }
+      ],
+      "env_setup_shell": null,
+      "verify_shell": "go version",
+      "verify_expect_contains": null,
+      "cleanups": [
+        { "strategy": "shell", "max_age_days": null, "shell": "go clean -modcache", "dirs": null }
+      ]
+    },
+    {
+      "tool": "Playwright", "os": "macos", "display_name": "Playwright",
+      "executable": null, "supports_official_config": false,
+      "dirs": [
+        { "dir_type": "Cache", "path": "%HOME%/Library/Caches/ms-playwright", "env_override": null, "config_key": null }
+      ],
+      "env_setup_shell": null,
+      "verify_shell": null,
+      "verify_expect_contains": null,
+      "cleanups": [
+        { "strategy": "delete_stale", "max_age_days": 60, "shell": null, "dirs": null }
+      ]
+    },
+    {
+      "tool": "Uv", "os": "macos", "display_name": "uv",
+      "executable": "uv", "supports_official_config": false,
+      "dirs": [
+        { "dir_type": "Cache", "path": "%HOME%/Library/Caches/uv", "env_override": null, "config_key": null }
+      ],
+      "env_setup_shell": null,
+      "verify_shell": "uv --version",
+      "verify_expect_contains": null,
+      "cleanups": [
+        { "strategy": "shell", "max_age_days": null, "shell": "uv cache clean", "dirs": null }
+      ]
+    },
+    {
+      "tool": "Yarn", "os": "macos", "display_name": "Yarn",
+      "executable": "yarn", "supports_official_config": false,
+      "dirs": [
+        { "dir_type": "Cache", "path": "%HOME%/Library/Caches/Yarn", "env_override": null, "config_key": null }
+      ],
+      "env_setup_shell": null,
+      "verify_shell": "yarn --version",
+      "verify_expect_contains": null,
+      "cleanups": [
+        { "strategy": "shell", "max_age_days": null, "shell": "yarn cache clean", "dirs": null }
+      ]
+    },
+    {
+      "tool": "Temp", "os": "macos", "display_name": "System Temp",
+      "executable": null, "supports_official_config": false,
+      "dirs": [],
+      "env_setup_shell": null,
+      "verify_shell": null,
+      "verify_expect_contains": null,
+      "cleanups": [
+        { "strategy": "delete_stale", "max_age_days": 30, "shell": null, "dirs": ["%TMP%"] }
+      ]
+    }
+  ]
+}
