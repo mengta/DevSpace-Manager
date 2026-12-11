@@ -232,10 +232,17 @@ mod tests {
     }
 
     #[test]
-    fn expand_path_resolves_appdata() {
-        let p = expand_path("%APPDATA%\\npm-cache");
-        assert!(p.is_some());
+    fn expand_path_resolves_env_templates() {
+        // Windows template uses %APPDATA%, unix uses %HOME%.
+        let (template, marker) = if cfg!(windows) {
+            ("%APPDATA%\\npm-cache", "APPDATA")
+        } else {
+            ("%HOME%/.npm-cache", "HOME")
+        };
+        let p = expand_path(template);
+        assert!(p.is_some(), "template {template} must resolve");
         let s = p.unwrap().to_string_lossy().to_string();
         assert!(!s.contains('%'));
+        assert!(s.contains(marker) || std::env::var(marker).is_err());
     }
 }

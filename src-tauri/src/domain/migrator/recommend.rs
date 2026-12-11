@@ -40,6 +40,9 @@ mod tests {
         }
     }
 
+    // Docker only has a windows spec entry; its recommendation is undefined
+    // on other platforms (the tool table filters by OS).
+    #[cfg(windows)]
     #[test]
     fn docker_recommends_official_config() {
         assert_eq!(

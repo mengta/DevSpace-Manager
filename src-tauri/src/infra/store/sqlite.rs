@@ -4,11 +4,25 @@ use rusqlite::Connection;
 
 use crate::error::{AppError, AppResult};
 
-/// `%APPDATA%\devspace-manager\`
+/// Platform app-data directory containing `devspace-manager`:
+/// `%APPDATA%` on Windows, `~/.local/share` on Linux,
+/// `~/Library/Application Support` on macOS.
 pub fn app_data_dir() -> AppResult<PathBuf> {
-    let appdata = std::env::var("APPDATA")
-        .map_err(|_| AppError::IoError("APPDATA env var not set".into()))?;
-    let dir = PathBuf::from(appdata).join("devspace-manager");
+    let base = if cfg!(target_os = "macos") {
+        std::env::var("HOME")
+            .map(|h| PathBuf::from(h).join("Library").join("Application Support"))
+            .map_err(|_| AppError::IoError("HOME env var not set".into()))?
+    } else if cfg!(target_os = "linux") {
+        std::env::var("XDG_DATA_HOME")
+            .or_else(|_| std::env::var("HOME").map(|h| format!("{h}/.local/share")))
+            .map(PathBuf::from)
+            .map_err(|_| AppError::IoError("HOME env var not set".into()))?
+    } else {
+        std::env::var("APPDATA")
+            .map(PathBuf::from)
+            .map_err(|_| AppError::IoError("APPDATA env var not set".into()))?
+    };
+    let dir = base.join("devspace-manager");
     std::fs::create_dir_all(&dir)?;
     Ok(dir)
 }

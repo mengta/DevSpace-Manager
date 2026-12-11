@@ -141,7 +141,9 @@ mod tests {
 
     #[test]
     fn which_finds_cmd() {
-        let found = which("cmd");
+        // Platform-appropriate always-present command.
+        let cmd = if cfg!(windows) { "cmd" } else { "sh" };
+        let found = which(cmd);
         assert!(found.is_some());
     }
 }
