@@ -1,0 +1,881 @@
+{
+  "total_count": 7,
+  "jobs": [
+    {
+      "id": 149848466067,
+      "run_id": 48745650159,
+      "workflow_name": "CI",
+      "head_branch": "v0.1.0",
+      "run_url": "https://api.github.com/repos/mengta/DevSpace-Manager/actions/runs/48745650159",
+      "run_attempt": 1,
+      "node_id": "CR_kwDOWPPG188AAAAi46oikw",
+      "head_sha": "b868da5f95eda2c63ee81a62371161c94ea038c1",
+      "url": "https://api.github.com/repos/mengta/DevSpace-Manager/actions/jobs/149848466067",
+      "html_url": "https://github.com/mengta/DevSpace-Manager/actions/runs/48745650159/job/149848466067",
+      "status": "completed",
+      "conclusion": "failure",
+      "created_at": "2026-12-11T08:31:50Z",
+      "started_at": "2026-12-11T08:31:52Z",
+      "completed_at": "2026-12-11T08:33:12Z",
+      "name": "Rust (macos-latest)",
+      "steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 1,
+          "started_at": "2026-12-11T08:31:53Z",
+          "completed_at": "2026-12-11T08:31:54Z"
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 2,
+          "started_at": "2026-12-11T08:31:54Z",
+          "completed_at": "2026-12-11T08:31:55Z"
+        },
+        {
+          "name": "Setup Rust",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 3,
+          "started_at": "2026-12-11T08:31:55Z",
+          "completed_at": "2026-12-11T08:31:56Z"
+        },
+        {
+          "name": "Rust cache",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 4,
+          "started_at": "2026-12-11T08:31:56Z",
+          "completed_at": "2026-12-11T08:31:57Z"
+        },
+        {
+          "name": "Install Tauri system dependencies (Linux)",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 5,
+          "started_at": "2026-12-11T08:31:57Z",
+          "completed_at": "2026-12-11T08:31:57Z"
+        },
+        {
+          "name": "Install frontend dependencies",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 6,
+          "started_at": "2026-12-11T08:31:57Z",
+          "completed_at": "2026-12-11T08:32:00Z"
+        },
+        {
+          "name": "Build Rust",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 7,
+          "started_at": "2026-12-11T08:32:00Z",
+          "completed_at": "2026-12-11T08:33:06Z"
+        },
+        {
+          "name": "Run tests",
+          "status": "completed",
+          "conclusion": "failure",
+          "number": 8,
+          "started_at": "2026-12-11T08:33:06Z",
+          "completed_at": "2026-12-11T08:33:09Z"
+        },
+        {
+          "name": "Clippy (Windows only, keep the bar strict)",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 9,
+          "started_at": "2026-12-11T08:33:09Z",
+          "completed_at": "2026-12-11T08:33:09Z"
+        },
+        {
+          "name": "Post Rust cache",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 17,
+          "started_at": "2026-12-11T08:33:09Z",
+          "completed_at": "2026-12-11T08:33:09Z"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 18,
+          "started_at": "2026-12-11T08:33:09Z",
+          "completed_at": "2026-12-11T08:33:09Z"
+        },
+        {
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 19,
+          "started_at": "2026-12-11T08:33:09Z",
+          "completed_at": "2026-12-11T08:33:10Z"
+        }
+      ],
+      "check_run_url": "https://api.github.com/repos/mengta/DevSpace-Manager/check-runs/149848466067",
+      "labels": [
+        "macos-latest"
+      ],
+      "runner_id": 1000000411,
+      "runner_name": "GitHub Actions 1000000411",
+      "runner_group_id": 0,
+      "runner_group_name": "GitHub Actions"
+    },
+    {
+      "id": 149848466359,
+      "run_id": 48745650159,
+      "workflow_name": "CI",
+      "head_branch": "v0.1.0",
+      "run_url": "https://api.github.com/repos/mengta/DevSpace-Manager/actions/runs/48745650159",
+      "run_attempt": 1,
+      "node_id": "CR_kwDOWPPG188AAAAi46ojtw",
+      "head_sha": "b868da5f95eda2c63ee81a62371161c94ea038c1",
+      "url": "https://api.github.com/repos/mengta/DevSpace-Manager/actions/jobs/149848466359",
+      "html_url": "https://github.com/mengta/DevSpace-Manager/actions/runs/48745650159/job/149848466359",
+      "status": "completed",
+      "conclusion": "failure",
+      "created_at": "2026-12-11T08:31:50Z",
+      "started_at": "2026-12-11T08:31:52Z",
+      "completed_at": "2026-12-11T08:34:48Z",
+      "name": "Rust (ubuntu-22.04)",
+      "steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 1,
+          "started_at": "2026-12-11T08:31:52Z",
+          "completed_at": "2026-12-11T08:31:53Z"
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 2,
+          "started_at": "2026-12-11T08:31:53Z",
+          "completed_at": "2026-12-11T08:31:54Z"
+        },
+        {
+          "name": "Setup Rust",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 3,
+          "started_at": "2026-12-11T08:31:54Z",
+          "completed_at": "2026-12-11T08:31:55Z"
+        },
+        {
+          "name": "Rust cache",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 4,
+          "started_at": "2026-12-11T08:31:55Z",
+          "completed_at": "2026-12-11T08:31:56Z"
+        },
+        {
+          "name": "Install Tauri system dependencies (Linux)",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 5,
+          "started_at": "2026-12-11T08:31:56Z",
+          "completed_at": "2026-12-11T08:33:04Z"
+        },
+        {
+          "name": "Install frontend dependencies",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 6,
+          "started_at": "2026-12-11T08:33:04Z",
+          "completed_at": "2026-12-11T08:33:08Z"
+        },
+        {
+          "name": "Build Rust",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 7,
+          "started_at": "2026-12-11T08:33:08Z",
+          "completed_at": "2026-12-11T08:34:43Z"
+        },
+        {
+          "name": "Run tests",
+          "status": "completed",
+          "conclusion": "failure",
+          "number": 8,
+          "started_at": "2026-12-11T08:34:43Z",
+          "completed_at": "2026-12-11T08:34:46Z"
+        },
+        {
+          "name": "Clippy (Windows only, keep the bar strict)",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 9,
+          "started_at": "2026-12-11T08:34:46Z",
+          "completed_at": "2026-12-11T08:34:46Z"
+        },
+        {
+          "name": "Post Rust cache",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 17,
+          "started_at": "2026-12-11T08:34:46Z",
+          "completed_at": "2026-12-11T08:34:46Z"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 18,
+          "started_at": "2026-12-11T08:34:46Z",
+          "completed_at": "2026-12-11T08:34:46Z"
+        },
+        {
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 19,
+          "started_at": "2026-12-11T08:34:46Z",
+          "completed_at": "2026-12-11T08:34:46Z"
+        }
+      ],
+      "check_run_url": "https://api.github.com/repos/mengta/DevSpace-Manager/check-runs/149848466359",
+      "labels": [
+        "ubuntu-22.04"
+      ],
+      "runner_id": 1000000406,
+      "runner_name": "GitHub Actions 1000000406",
+      "runner_group_id": 0,
+      "runner_group_name": "GitHub Actions"
+    },
+    {
+      "id": 149848466457,
+      "run_id": 48745650159,
+      "workflow_name": "CI",
+      "head_branch": "v0.1.0",
+      "run_url": "https://api.github.com/repos/mengta/DevSpace-Manager/actions/runs/48745650159",
+      "run_attempt": 1,
+      "node_id": "CR_kwDOWPPG188AAAAi46okGQ",
+      "head_sha": "b868da5f95eda2c63ee81a62371161c94ea038c1",
+      "url": "https://api.github.com/repos/mengta/DevSpace-Manager/actions/jobs/149848466457",
+      "html_url": "https://github.com/mengta/DevSpace-Manager/actions/runs/48745650159/job/149848466457",
+      "status": "completed",
+      "conclusion": "failure",
+      "created_at": "2026-12-11T08:31:50Z",
+      "started_at": "2026-12-11T08:31:53Z",
+      "completed_at": "2026-12-11T08:38:35Z",
+      "name": "Build Release (macos-latest)",
+      "steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 1,
+          "started_at": "2026-12-11T08:31:55Z",
+          "completed_at": "2026-12-11T08:31:57Z"
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 2,
+          "started_at": "2026-12-11T08:31:57Z",
+          "completed_at": "2026-12-11T08:32:00Z"
+        },
+        {
+          "name": "Setup Node.js",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 3,
+          "started_at": "2026-12-11T08:32:00Z",
+          "completed_at": "2026-12-11T08:32:01Z"
+        },
+        {
+          "name": "Setup Rust",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 4,
+          "started_at": "2026-12-11T08:32:01Z",
+          "completed_at": "2026-12-11T08:32:03Z"
+        },
+        {
+          "name": "Rust cache",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 5,
+          "started_at": "2026-12-11T08:32:03Z",
+          "completed_at": "2026-12-11T08:32:04Z"
+        },
+        {
+          "name": "Install Tauri system dependencies (Linux)",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 6,
+          "started_at": "2026-12-11T08:32:04Z",
+          "completed_at": "2026-12-11T08:32:04Z"
+        },
+        {
+          "name": "Install dependencies",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 7,
+          "started_at": "2026-12-11T08:32:04Z",
+          "completed_at": "2026-12-11T08:32:09Z"
+        },
+        {
+          "name": "Build Tauri app",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 8,
+          "started_at": "2026-12-11T08:32:09Z",
+          "completed_at": "2026-12-11T08:38:27Z"
+        },
+        {
+          "name": "Upload artifacts",
+          "status": "completed",
+          "conclusion": "failure",
+          "number": 9,
+          "started_at": "2026-12-11T08:38:27Z",
+          "completed_at": "2026-12-11T08:38:28Z"
+        },
+        {
+          "name": "Post Rust cache",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 16,
+          "started_at": "2026-12-11T08:38:28Z",
+          "completed_at": "2026-12-11T08:38:28Z"
+        },
+        {
+          "name": "Post Setup Node.js",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 17,
+          "started_at": "2026-12-11T08:38:28Z",
+          "completed_at": "2026-12-11T08:38:28Z"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 18,
+          "started_at": "2026-12-11T08:38:28Z",
+          "completed_at": "2026-12-11T08:38:29Z"
+        },
+        {
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 19,
+          "started_at": "2026-12-11T08:38:29Z",
+          "completed_at": "2026-12-11T08:38:33Z"
+        }
+      ],
+      "check_run_url": "https://api.github.com/repos/mengta/DevSpace-Manager/check-runs/149848466457",
+      "labels": [
+        "macos-latest"
+      ],
+      "runner_id": 1000000408,
+      "runner_name": "GitHub Actions 1000000408",
+      "runner_group_id": 0,
+      "runner_group_name": "GitHub Actions"
+    },
+    {
+      "id": 149848466475,
+      "run_id": 48745650159,
+      "workflow_name": "CI",
+      "head_branch": "v0.1.0",
+      "run_url": "https://api.github.com/repos/mengta/DevSpace-Manager/actions/runs/48745650159",
+      "run_attempt": 1,
+      "node_id": "CR_kwDOWPPG188AAAAi46okKw",
+      "head_sha": "b868da5f95eda2c63ee81a62371161c94ea038c1",
+      "url": "https://api.github.com/repos/mengta/DevSpace-Manager/actions/jobs/149848466475",
+      "html_url": "https://github.com/mengta/DevSpace-Manager/actions/runs/48745650159/job/149848466475",
+      "status": "completed",
+      "conclusion": "success",
+      "created_at": "2026-12-11T08:31:50Z",
+      "started_at": "2026-12-11T08:31:52Z",
+      "completed_at": "2026-12-11T08:35:49Z",
+      "name": "Build Release (windows-latest)",
+      "steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 1,
+          "started_at": "2026-12-11T08:31:53Z",
+          "completed_at": "2026-12-11T08:31:54Z"
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 2,
+          "started_at": "2026-12-11T08:31:54Z",
+          "completed_at": "2026-12-11T08:31:59Z"
+        },
+        {
+          "name": "Setup Node.js",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 3,
+          "started_at": "2026-12-11T08:31:59Z",
+          "completed_at": "2026-12-11T08:32:03Z"
+        },
+        {
+          "name": "Setup Rust",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 4,
+          "started_at": "2026-12-11T08:32:03Z",
+          "completed_at": "2026-12-11T08:32:09Z"
+        },
+        {
+          "name": "Rust cache",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 5,
+          "started_at": "2026-12-11T08:32:09Z",
+          "completed_at": "2026-12-11T08:32:29Z"
+        },
+        {
+          "name": "Install Tauri system dependencies (Linux)",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 6,
+          "started_at": "2026-12-11T08:32:29Z",
+          "completed_at": "2026-12-11T08:32:29Z"
+        },
+        {
+          "name": "Install dependencies",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 7,
+          "started_at": "2026-12-11T08:32:29Z",
+          "completed_at": "2026-12-11T08:32:37Z"
+        },
+        {
+          "name": "Build Tauri app",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 8,
+          "started_at": "2026-12-11T08:32:37Z",
+          "completed_at": "2026-12-11T08:35:44Z"
+        },
+        {
+          "name": "Upload artifacts",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 9,
+          "started_at": "2026-12-11T08:35:44Z",
+          "completed_at": "2026-12-11T08:35:46Z"
+        },
+        {
+          "name": "Post Rust cache",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 16,
+          "started_at": "2026-12-11T08:35:46Z",
+          "completed_at": "2026-12-11T08:35:46Z"
+        },
+        {
+          "name": "Post Setup Node.js",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 17,
+          "started_at": "2026-12-11T08:35:46Z",
+          "completed_at": "2026-12-11T08:35:46Z"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 18,
+          "started_at": "2026-12-11T08:35:46Z",
+          "completed_at": "2026-12-11T08:35:48Z"
+        },
+        {
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 19,
+          "started_at": "2026-12-11T08:35:48Z",
+          "completed_at": "2026-12-11T08:35:48Z"
+        }
+      ],
+      "check_run_url": "https://api.github.com/repos/mengta/DevSpace-Manager/check-runs/149848466475",
+      "labels": [
+        "windows-latest"
+      ],
+      "runner_id": 1000000405,
+      "runner_name": "GitHub Actions 1000000405",
+      "runner_group_id": 0,
+      "runner_group_name": "GitHub Actions"
+    },
+    {
+      "id": 149848466519,
+      "run_id": 48745650159,
+      "workflow_name": "CI",
+      "head_branch": "v0.1.0",
+      "run_url": "https://api.github.com/repos/mengta/DevSpace-Manager/actions/runs/48745650159",
+      "run_attempt": 1,
+      "node_id": "CR_kwDOWPPG188AAAAi46okVw",
+      "head_sha": "b868da5f95eda2c63ee81a62371161c94ea038c1",
+      "url": "https://api.github.com/repos/mengta/DevSpace-Manager/actions/jobs/149848466519",
+      "html_url": "https://github.com/mengta/DevSpace-Manager/actions/runs/48745650159/job/149848466519",
+      "status": "completed",
+      "conclusion": "failure",
+      "created_at": "2026-12-11T08:31:50Z",
+      "started_at": "2026-12-11T08:31:52Z",
+      "completed_at": "2026-12-11T08:36:25Z",
+      "name": "Build Release (ubuntu-22.04)",
+      "steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 1,
+          "started_at": "2026-12-11T08:31:52Z",
+          "completed_at": "2026-12-11T08:31:54Z"
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 2,
+          "started_at": "2026-12-11T08:31:54Z",
+          "completed_at": "2026-12-11T08:31:54Z"
+        },
+        {
+          "name": "Setup Node.js",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 3,
+          "started_at": "2026-12-11T08:31:54Z",
+          "completed_at": "2026-12-11T08:31:55Z"
+        },
+        {
+          "name": "Setup Rust",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 4,
+          "started_at": "2026-12-11T08:31:55Z",
+          "completed_at": "2026-12-11T08:31:56Z"
+        },
+        {
+          "name": "Rust cache",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 5,
+          "started_at": "2026-12-11T08:31:56Z",
+          "completed_at": "2026-12-11T08:31:56Z"
+        },
+        {
+          "name": "Install Tauri system dependencies (Linux)",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 6,
+          "started_at": "2026-12-11T08:31:56Z",
+          "completed_at": "2026-12-11T08:32:29Z"
+        },
+        {
+          "name": "Install dependencies",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 7,
+          "started_at": "2026-12-11T08:32:29Z",
+          "completed_at": "2026-12-11T08:32:32Z"
+        },
+        {
+          "name": "Build Tauri app",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 8,
+          "started_at": "2026-12-11T08:32:32Z",
+          "completed_at": "2026-12-11T08:36:23Z"
+        },
+        {
+          "name": "Upload artifacts",
+          "status": "completed",
+          "conclusion": "failure",
+          "number": 9,
+          "started_at": "2026-12-11T08:36:23Z",
+          "completed_at": "2026-12-11T08:36:23Z"
+        },
+        {
+          "name": "Post Rust cache",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 16,
+          "started_at": "2026-12-11T08:36:23Z",
+          "completed_at": "2026-12-11T08:36:23Z"
+        },
+        {
+          "name": "Post Setup Node.js",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 17,
+          "started_at": "2026-12-11T08:36:23Z",
+          "completed_at": "2026-12-11T08:36:23Z"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 18,
+          "started_at": "2026-12-11T08:36:23Z",
+          "completed_at": "2026-12-11T08:36:23Z"
+        },
+        {
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 19,
+          "started_at": "2026-12-11T08:36:23Z",
+          "completed_at": "2026-12-11T08:36:23Z"
+        }
+      ],
+      "check_run_url": "https://api.github.com/repos/mengta/DevSpace-Manager/check-runs/149848466519",
+      "labels": [
+        "ubuntu-22.04"
+      ],
+      "runner_id": 1000000407,
+      "runner_name": "GitHub Actions 1000000407",
+      "runner_group_id": 0,
+      "runner_group_name": "GitHub Actions"
+    },
+    {
+      "id": 149848466521,
+      "run_id": 48745650159,
+      "workflow_name": "CI",
+      "head_branch": "v0.1.0",
+      "run_url": "https://api.github.com/repos/mengta/DevSpace-Manager/actions/runs/48745650159",
+      "run_attempt": 1,
+      "node_id": "CR_kwDOWPPG188AAAAi46okWQ",
+      "head_sha": "b868da5f95eda2c63ee81a62371161c94ea038c1",
+      "url": "https://api.github.com/repos/mengta/DevSpace-Manager/actions/jobs/149848466521",
+      "html_url": "https://github.com/mengta/DevSpace-Manager/actions/runs/48745650159/job/149848466521",
+      "status": "completed",
+      "conclusion": "success",
+      "created_at": "2026-12-11T08:31:50Z",
+      "started_at": "2026-12-11T08:31:52Z",
+      "completed_at": "2026-12-11T08:37:38Z",
+      "name": "Rust (windows-latest)",
+      "steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 1,
+          "started_at": "2026-12-11T08:31:53Z",
+          "completed_at": "2026-12-11T08:31:54Z"
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 2,
+          "started_at": "2026-12-11T08:31:54Z",
+          "completed_at": "2026-12-11T08:31:59Z"
+        },
+        {
+          "name": "Setup Rust",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 3,
+          "started_at": "2026-12-11T08:31:59Z",
+          "completed_at": "2026-12-11T08:32:05Z"
+        },
+        {
+          "name": "Rust cache",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 4,
+          "started_at": "2026-12-11T08:32:05Z",
+          "completed_at": "2026-12-11T08:32:07Z"
+        },
+        {
+          "name": "Install Tauri system dependencies (Linux)",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 5,
+          "started_at": "2026-12-11T08:32:07Z",
+          "completed_at": "2026-12-11T08:32:07Z"
+        },
+        {
+          "name": "Install frontend dependencies",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 6,
+          "started_at": "2026-12-11T08:32:07Z",
+          "completed_at": "2026-12-11T08:32:19Z"
+        },
+        {
+          "name": "Build Rust",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 7,
+          "started_at": "2026-12-11T08:32:19Z",
+          "completed_at": "2026-12-11T08:35:19Z"
+        },
+        {
+          "name": "Run tests",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 8,
+          "started_at": "2026-12-11T08:35:19Z",
+          "completed_at": "2026-12-11T08:35:46Z"
+        },
+        {
+          "name": "Clippy (Windows only, keep the bar strict)",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 9,
+          "started_at": "2026-12-11T08:35:46Z",
+          "completed_at": "2026-12-11T08:36:46Z"
+        },
+        {
+          "name": "Post Rust cache",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 17,
+          "started_at": "2026-12-11T08:36:46Z",
+          "completed_at": "2026-12-11T08:37:35Z"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 18,
+          "started_at": "2026-12-11T08:37:35Z",
+          "completed_at": "2026-12-11T08:37:37Z"
+        },
+        {
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 19,
+          "started_at": "2026-12-11T08:37:37Z",
+          "completed_at": "2026-12-11T08:37:37Z"
+        }
+      ],
+      "check_run_url": "https://api.github.com/repos/mengta/DevSpace-Manager/check-runs/149848466521",
+      "labels": [
+        "windows-latest"
+      ],
+      "runner_id": 1000000409,
+      "runner_name": "GitHub Actions 1000000409",
+      "runner_group_id": 0,
+      "runner_group_name": "GitHub Actions"
+    },
+    {
+      "id": 149848466606,
+      "run_id": 48745650159,
+      "workflow_name": "CI",
+      "head_branch": "v0.1.0",
+      "run_url": "https://api.github.com/repos/mengta/DevSpace-Manager/actions/runs/48745650159",
+      "run_attempt": 1,
+      "node_id": "CR_kwDOWPPG188AAAAi46okrg",
+      "head_sha": "b868da5f95eda2c63ee81a62371161c94ea038c1",
+      "url": "https://api.github.com/repos/mengta/DevSpace-Manager/actions/jobs/149848466606",
+      "html_url": "https://github.com/mengta/DevSpace-Manager/actions/runs/48745650159/job/149848466606",
+      "status": "completed",
+      "conclusion": "success",
+      "created_at": "2026-12-11T08:31:50Z",
+      "started_at": "2026-12-11T08:31:53Z",
+      "completed_at": "2026-12-11T08:32:42Z",
+      "name": "Frontend Build & Test",
+      "steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 1,
+          "started_at": "2026-12-11T08:31:53Z",
+          "completed_at": "2026-12-11T08:31:55Z"
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 2,
+          "started_at": "2026-12-11T08:31:55Z",
+          "completed_at": "2026-12-11T08:32:06Z"
+        },
+        {
+          "name": "Setup Node.js",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 3,
+          "started_at": "2026-12-11T08:32:06Z",
+          "completed_at": "2026-12-11T08:32:12Z"
+        },
+        {
+          "name": "Install dependencies",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 4,
+          "started_at": "2026-12-11T08:32:12Z",
+          "completed_at": "2026-12-11T08:32:22Z"
+        },
+        {
+          "name": "Type check",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 5,
+          "started_at": "2026-12-11T08:32:22Z",
+          "completed_at": "2026-12-11T08:32:26Z"
+        },
+        {
+          "name": "Build",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 6,
+          "started_at": "2026-12-11T08:32:26Z",
+          "completed_at": "2026-12-11T08:32:32Z"
+        },
+        {
+          "name": "Unit tests",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 7,
+          "started_at": "2026-12-11T08:32:32Z",
+          "completed_at": "2026-12-11T08:32:37Z"
+        },
+        {
+          "name": "Post Setup Node.js",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 13,
+          "started_at": "2026-12-11T08:32:37Z",
+          "completed_at": "2026-12-11T08:32:37Z"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 14,
+          "started_at": "2026-12-11T08:32:37Z",
+          "completed_at": "2026-12-11T08:32:40Z"
+        },
+        {
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 15,
+          "started_at": "2026-12-11T08:32:40Z",
+          "completed_at": "2026-12-11T08:32:40Z"
+        }
+      ],
+      "check_run_url": "https://api.github.com/repos/mengta/DevSpace-Manager/check-runs/149848466606",
+      "labels": [
+        "windows-latest"
+      ],
+      "runner_id": 1000000410,
+      "runner_name": "GitHub Actions 1000000410",
+      "runner_group_id": 0,
+      "runner_group_name": "GitHub Actions"
+    }
+  ]
+}

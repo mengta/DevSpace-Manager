@@ -120,6 +120,8 @@ mod tests {
         let _ = std::fs::remove_dir_all(&tmp);
     }
 
+    // Junctions only exist on Windows/NTFS — skip the end-to-end test elsewhere.
+    #[cfg(windows)]
     #[test]
     fn junction_strategy_end_to_end() {
         let tmp = std::env::temp_dir().join("devspace_junction_e2e_test");
