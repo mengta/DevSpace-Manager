@@ -234,15 +234,14 @@ mod tests {
     #[test]
     fn expand_path_resolves_env_templates() {
         // Windows template uses %APPDATA%, unix uses %HOME%.
-        let (template, marker) = if cfg!(windows) {
-            ("%APPDATA%\\npm-cache", "APPDATA")
+        let template = if cfg!(windows) {
+            "%APPDATA%\\npm-cache"
         } else {
-            ("%HOME%/.npm-cache", "HOME")
+            "%HOME%/.npm-cache"
         };
         let p = expand_path(template);
         assert!(p.is_some(), "template {template} must resolve");
         let s = p.unwrap().to_string_lossy().to_string();
-        assert!(!s.contains('%'));
-        assert!(s.contains(marker) || std::env::var(marker).is_err());
+        assert!(!s.contains('%'), "no unresolved placeholders left: {s}");
     }
 }
