@@ -1,6 +1,5 @@
-use crate::domain::migrator::strategy::{
-    MigrationContext, MigrationMethod, MigrationOutput, MigrationStrategy,
-};
+use crate::domain::migrator::strategy::{MigrationContext, MigrationOutput, MigrationStrategy};
+use crate::domain::models::MigrationMethod;
 use crate::error::AppResult;
 
 /// Placeholder strategy for platforms where a given method is unavailable
