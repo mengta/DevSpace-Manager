@@ -143,6 +143,14 @@ jobs:
       - name: Create GitHub Release and upload installers
         uses: softprops/action-gh-release@v2
         with:
-          files: dist/*
+          # upload-artifact keeps subfolders per bundle type (msi/, nsis/, deb/, ...),
+          # so a flat dist/* glob only matches the single-file artifacts (e.g. dmg).
+          files: |
+            dist/**/*.msi
+            dist/**/*.exe
+            dist/**/*.deb
+            dist/**/*.rpm
+            dist/**/*.AppImage
+            dist/**/*.dmg
           fail_on_unmatched_files: true
           generate_release_notes: true
