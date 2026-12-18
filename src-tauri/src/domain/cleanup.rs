@@ -4,6 +4,7 @@ use std::time::{Duration, SystemTime};
 use serde::{Deserialize, Serialize};
 
 use crate::domain::models::ToolType;
+use crate::error::{AppError, AppResult};
 
 /// Safety guard chain for destructive directory operations (T1-04).
 pub mod guard;
@@ -94,10 +95,30 @@ pub struct DeleteOutcome {
     pub failed_files: u64,
 }
 
+/// Remove a junction/symlink ROOT itself (never its contents). Used by
+/// `dir_clear` when the target of a DeleteAndLink migration is the link —
+/// deleting the link keeps the real data on the target disk intact and the
+/// tool simply recreates a plain directory on next write (AC9).
+///
+/// Returns the link-removal outcome; `Ok(false)` means the path is not a
+/// link root (caller should proceed with a normal clear).
+pub(crate) fn remove_link_root(dir: &Path) -> AppResult<bool> {
+    if !crate::infra::fs::size::is_symlink_root(dir) {
+        return Ok(false);
+    }
+    std::fs::remove_dir(dir)
+        .map(|_| true)
+        .map_err(|e| AppError::PermissionDenied(format!("移除链接失败: {e}")))
+}
+
 /// Delete files older than `max_age_days` under `dir`, then prune emptied
 /// sub-directories (the root itself is kept). Counts are recorded only after
 /// a deletion succeeds; failures keep the file and count as `failed_files`.
 pub(crate) fn delete_stale_in(dir: &Path, max_age_days: u32) -> DeleteOutcome {
+    if crate::infra::fs::size::is_symlink_root(dir) {
+        // Same link-root defense as clear_dir_contents (see above).
+        return DeleteOutcome::default();
+    }
     let cutoff = SystemTime::now() - Duration::from_secs(max_age_days as u64 * 86400);
     let walker =
         walkdir::WalkDir::new(dir).follow_links(false).into_iter().filter_map(|e| e.ok());
@@ -149,7 +170,15 @@ pub(crate) fn delete_stale_in(dir: &Path, max_age_days: u32) -> DeleteOutcome {
 /// sub-directories. The root directory itself is always kept so tools that
 /// still reference the path keep working. Files locked by a running process
 /// are skipped and counted as failures (a partial clear is safe).
+///
+/// Defensive: if `dir` itself is a junction/symlink the function refuses to
+/// touch anything (walkdir always follows the ROOT entry — recursing into a
+/// link would wipe the REAL migration target). Callers handle link roots via
+/// [`remove_link_root`] BEFORE deciding to clear contents.
 pub(crate) fn clear_dir_contents(dir: &Path) -> DeleteOutcome {
+    if crate::infra::fs::size::is_symlink_root(dir) {
+        return DeleteOutcome::default();
+    }
     let walker =
         walkdir::WalkDir::new(dir).follow_links(false).into_iter().filter_map(|e| e.ok());
     let mut candidates: Vec<(PathBuf, u64)> = Vec::new();

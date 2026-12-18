@@ -17,6 +17,19 @@ pub async fn scan_default(size_timeout_secs: u64) -> AppResult<Vec<DevEnvironmen
     Ok(envs)
 }
 
+/// Re-scan ONE tool (post-delete / post-migrate state refresh). Same rules
+/// as `scan_default` but bounded to a single component, so the UI can refresh
+/// a just-changed tool in milliseconds instead of rescanning everything.
+pub async fn scan_tool(tool: ToolType, size_timeout_secs: u64) -> AppResult<DevEnvironment> {
+    let cap = tool_table()
+        .into_iter()
+        .find(|c| c.tool == tool)
+        .ok_or_else(|| {
+            crate::error::AppError::CheckFailed(format!("{:?} 不在组件能力表中", tool))
+        })?;
+    Ok(build_environment(&cap, size_timeout_secs).await)
+}
+
 async fn build_environment(cap: &ToolCapability, size_timeout_secs: u64) -> DevEnvironment {
     let (installed, version, executable_path) = detect_installation(cap);
     let mut directories = Vec::new();

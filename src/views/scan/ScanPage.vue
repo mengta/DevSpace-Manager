@@ -13,7 +13,8 @@ import { useToast } from "@/composables/useToast";
 import { useCleanup } from "@/composables/useCleanup";
 import { useI18n } from "@/i18n";
 import { formatBytes } from "@/utils/format";
-import { clearButtonVisibility, isIncompleteScan, sizeDisplay, isBatchSelectable } from "@/utils/clearPolicy";
+import { isIncompleteScan, sizeDisplay, isBatchSelectable } from "@/utils/clearPolicy";
+import { canDelete, canMigrate, dirActionState, toolsOf, type DirActionState } from "@/utils/componentState";
 import { describeError } from "@/types/error";
 import {
   type DevEnvironment,
@@ -56,6 +57,12 @@ function toggle(tool: string) {
 }
 
 function goMigrate(dir: ManagedDirectory, env: DevEnvironment) {
+  // AC8: delete and migrate share one component lock — never start a
+  // migration while a deletion (or another migration) is in flight.
+  if (store.isBusy(dir)) {
+    toast.warning(t("scan.operation_in_progress"));
+    return;
+  }
   router.push({
     path: "/migrate",
     query: { sourcePath: dir.path, tool: env.tool, dirId: dir.id },
@@ -63,9 +70,9 @@ function goMigrate(dir: ManagedDirectory, env: DevEnvironment) {
 }
 
 function onClearClick(dir: ManagedDirectory) {
-  const visibility = clearButtonVisibility(dir.dir_type);
-  if (visibility === "hidden") return;
-  if (visibility === "confirm") {
+  if (!canDelete(dir, store.busy)) return;
+  // Dependency directories go through the second-confirmation dialog (R1-08).
+  if (dir.dir_type === DirType.Dependency) {
     confirmTarget.value = dir;
     return;
   }
@@ -76,17 +83,25 @@ async function clearDir(dir: ManagedDirectory, confirm: boolean) {
   if (!confirm && !window.confirm(t("scan.clear_confirm"))) return;
   try {
     const result = await store.clear(dir.path, confirm);
+    if (result.status === "empty") {
+      toast.info(t("scan.already_empty"));
+      return;
+    }
     let message = `${t("scan.clear_done")}: ${t("scan.clear_done_files", {
       n: result.removed_files,
       size: formatBytes(result.removed_bytes),
     })}`;
+    if (result.status === "partial") {
+      // Partial success: report it honestly, never as fully cleared.
+      toast.warning(message + ` · ${t("scan.clear_partial")}`);
+      return;
+    }
     if (result.failed_files > 0) {
       message += ` · ${t("scan.clear_failed_note", { n: result.failed_files })}`;
     }
     toast.success(message);
-    // Sizes changed — refresh the scan cache right away (fast scan).
-    await store.refresh();
   } catch (e) {
+    // The store recorded a per-path error and kept the old size — surface it.
     toast.error(describeError(e as { code: string; message: string }));
   }
 }
@@ -106,6 +121,7 @@ function openBatchPreview() {
 
 async function runBatchClean() {
   batchRunning.value = true;
+  const involved = toolsOf(selectedDirs.value);
   try {
     // Items were confirmed in the preview dialog (dependency warning shown),
     // so confirm=true for every item; the backend still risk-gates each one.
@@ -117,7 +133,9 @@ async function runBatchClean() {
     batchReports.value = await cleanup.execute(requests);
     batchPreviewOpen.value = false;
     batchResultOpen.value = true;
-    await store.refresh();
+    // Per-tool rescans replace the full refresh: exact sizes for exactly the
+    // tools that changed, in one pass.
+    await store.rescanTools(involved);
   } catch (e) {
     toast.error(describeError(e as { code: string; message: string }));
   } finally {
@@ -144,7 +162,19 @@ const totalSize = computed(() =>
 );
 
 function dirSizeLabel(dir: ManagedDirectory): string {
+  if (dirState(dir) === "rescanning") {
+    // Never show a stale size while the truth is being re-measured (AC4).
+    return t("scan.rescanning");
+  }
   return sizeDisplay(dir.scan_status ?? ScanStatus.Completed, dir.size_bytes, formatBytes);
+}
+
+function dirState(dir: ManagedDirectory): DirActionState {
+  return dirActionState(dir, store.busy);
+}
+
+function dirError(dir: ManagedDirectory): string {
+  return store.busy.errors.get(dir.path) ?? t("scan.dir_error");
 }
 
 function dirStatsIncomplete(dir: ManagedDirectory): boolean {
@@ -269,26 +299,40 @@ function healthLabel(env: DevEnvironment): string {
                 />
               </div>
               <div v-if="expanded.has(dir.id)" class="dir-item__actions">
-                <Button
-                  v-if="dir.migratable && !dir.migrated_to"
-                  variant="primary"
-                  size="sm"
-                  @click="goMigrate(dir, env)"
-                >
-                  {{ t("scan.migrate_this") }}
-                </Button>
-                <!-- R1-08: visibility mirrors the backend guard policy —
-                     Cache clears directly, Dependency via confirm dialog,
-                     Data never shows a clear button. -->
-                <Button
-                  v-if="dir.migratable && !dir.migrated_to
-                    && clearButtonVisibility(dir.dir_type) !== 'hidden'"
-                  variant="danger"
-                  size="sm"
-                  @click="onClearClick(dir)"
-                >
-                  {{ t("scan.clear_btn") }}
-                </Button>
+                <!-- Unified action model: button visibility derives from
+                     dirActionState — emptied/migrated dirs show NO
+                     delete/migrate buttons (AC1/AC2). -->
+                <template v-if="dirState(dir) === 'empty'">
+                  <Badge tone="success" :label="t('scan.emptied')" />
+                </template>
+                <template v-else-if="dirState(dir) === 'error'">
+                  <Badge tone="danger" :label="dirError(dir)" />
+                  <Button variant="ghost" size="sm" @click="store.rescanTool(env.tool)">
+                    {{ t("scan.rescan_btn") }}
+                  </Button>
+                </template>
+                <template v-else>
+                  <Button
+                    v-if="canMigrate(dir, store.busy)"
+                    variant="primary"
+                    size="sm"
+                    @click="goMigrate(dir, env)"
+                  >
+                    {{ t("scan.migrate_this") }}
+                  </Button>
+                  <!-- R1-08: visibility mirrors the backend guard policy —
+                       Cache clears directly, Dependency via confirm dialog,
+                       Data never shows a clear button. -->
+                  <Button
+                    v-if="canDelete(dir, store.busy)"
+                    variant="danger"
+                    size="sm"
+                    :loading="dirState(dir) === 'deleting'"
+                    @click="onClearClick(dir)"
+                  >
+                    {{ t("scan.clear_btn") }}
+                  </Button>
+                </template>
                 <span v-if="dir.config_key" class="dir-item__config">
                   {{ dir.config_key }}
                 </span>

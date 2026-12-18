@@ -507,6 +507,17 @@ pub async fn env_cleanup(state: State<'_, Arc<AppState>>, tool: ToolType) -> App
         &[crate::domain::models::CleanupRequest { tool, path: None, confirm: true }],
         crate::domain::cleanup::execute::ExecuteOptions::legacy(),
     )?;
+    // State sync: a successful cleanup changed the disk — the cached size is
+    // stale by definition. Drop the row; the UI's rescan_tool rebuilds it
+    // with the real post-cleanup numbers.
+    for item in &reports {
+        if item.status == crate::domain::models::CleanupItemStatus::Success && !item.path.is_empty() {
+            let _ = conn.execute(
+                "DELETE FROM scan_cache WHERE path = ?1 COLLATE NOCASE",
+                [&item.path],
+            );
+        }
+    }
     Ok(crate::domain::cleanup::execute::first_item_summary(&reports))
 }
 
@@ -521,24 +532,48 @@ pub async fn cleanup_execute(
 ) -> AppResult<Vec<crate::domain::models::CleanupItemReport>> {
     let protected = state.settings.read().protected_paths.clone();
     let conn = state.db.lock();
-    crate::domain::cleanup::execute::execute_batch(
+    let reports = crate::domain::cleanup::execute::execute_batch(
         &conn,
         &protected,
         &requests,
         crate::domain::cleanup::execute::ExecuteOptions::batch(),
-    )
+    )?;
+    // State sync: successful items changed the disk — drop their cached rows
+    // so no page can serve the pre-cleanup size (the UI rescan rebuilds them
+    // with the real post-cleanup numbers).
+    for item in &reports {
+        if item.status == crate::domain::models::CleanupItemStatus::Success && !item.path.is_empty() {
+            let _ = conn.execute(
+                "DELETE FROM scan_cache WHERE path = ?1 COLLATE NOCASE",
+                [&item.path],
+            );
+        }
+    }
+    Ok(reports)
 }
 
 /// Wipe every file under a scanned cache directory (root kept). High-risk:
 /// the FULL safety chain runs in the backend (normalize → ownership →
 /// protected paths → DirType permission); the UI button is display guidance
 /// only (R1-01..R1-07, NFR-03). Deletions run outside any DB lock.
+///
+/// State-sync contract (R-状态同步):
+/// - path missing → `Empty` (already cleared, never a repeat-delete error)
+/// - junction/symlink root → the LINK is removed, contents untouched
+///   (`LinkOnly`) — walkdir always follows the root, so recursing would
+///   wipe the REAL migration target behind a DeleteAndLink migration
+/// - the result is disk-verified (`remaining_*`) and the scan_cache row is
+///   synced to the true post-delete size before this command returns
+/// - a migration target (scan_cache.migrated_to) under the path hard-blocks
+///   the deletion — user data on the target disk can never be swallowed
 #[tauri::command]
 pub async fn dir_clear(
     state: State<'_, Arc<AppState>>,
     path: String,
     confirm: Option<bool>,
 ) -> AppResult<DirClearResult> {
+    use crate::domain::models::ClearStatus;
+
     // Snapshot the protected list without holding the settings lock during
     // the (potentially long) deletion.
     let protected = state.settings.read().protected_paths.clone();
@@ -562,20 +597,134 @@ pub async fn dir_clear(
         }
     };
 
-    let dir = crate::domain::cleanup::guard::ensure_exists(&decision.normalized_path)?;
+    let normalized = decision.normalized_path.clone();
+    let dir = std::path::PathBuf::from(&normalized);
+
+    // A migration target under the deleted path can never be swallowed
+    // (AC9): scan_cache.migrated_to holds every live target path.
+    {
+        let mut conn = state.db.lock();
+        let targets: Vec<String> = {
+            let mut stmt =
+                conn.prepare("SELECT migrated_to FROM scan_cache WHERE migrated_to IS NOT NULL")?;
+            let rows: Vec<String> = stmt
+                .query_map([], |r| r.get::<_, String>(0))?
+                .filter_map(|e| e.ok())
+                .collect();
+            rows
+        };
+        for t in targets {
+            if t == normalized || t.starts_with(&format!("{}\\", normalized)) {
+                let msg = format!("该目录包含迁移目标，禁止清空（目标: {t}）");
+                if let Err(e) = crate::domain::audit::logger::log_info_details(
+                    &state.db.lock(),
+                    "dir_clear",
+                    &normalized,
+                    "rejected",
+                    &serde_json::json!({ "reason": msg }),
+                ) {
+                    tracing::warn!("dir_clear audit write failed: {e}");
+                }
+                return Err(crate::error::AppError::SafetyRejected(msg));
+            }
+        }
+    }
+
+    // Link root (junction/symlink from a DeleteAndLink migration): remove the
+    // link itself, NEVER its contents. The tool recreates a plain directory
+    // on next write; the real target data stays intact.
+    if crate::infra::fs::size::is_symlink_root(&dir) {
+        let link_removed = crate::domain::cleanup::remove_link_root(&dir)?;
+        let result = DirClearResult {
+            path: normalized.clone(),
+            tool: decision.tool,
+            dir_type: decision.dir_type,
+            removed_files: 0,
+            removed_bytes: 0,
+            failed_files: if link_removed { 0 } else { 1 },
+            status: if link_removed { ClearStatus::LinkOnly } else { ClearStatus::Partial },
+            remaining_files: 0,
+            remaining_bytes: 0,
+        };
+        {
+            let conn = state.db.lock();
+            let _ = conn.execute(
+                "UPDATE scan_cache SET size_bytes = 0, scan_status = 'Completed' WHERE path = ?1",
+                [&normalized],
+            );
+            let details = serde_json::json!({ "status": "link_only", "link_removed": link_removed });
+            if let Err(e) = crate::domain::audit::logger::log_info_details(
+                &conn, "dir_clear", &normalized, "ok", &details,
+            ) {
+                tracing::warn!("dir_clear audit write failed: {e}");
+            }
+        }
+        return Ok(result);
+    }
+
+    // Path missing → treated as already cleared (no repeat-delete error).
+    if !dir.is_dir() {
+        let result = DirClearResult {
+            path: normalized.clone(),
+            tool: decision.tool,
+            dir_type: decision.dir_type,
+            removed_files: 0,
+            removed_bytes: 0,
+            failed_files: 0,
+            status: ClearStatus::Empty,
+            remaining_files: 0,
+            remaining_bytes: 0,
+        };
+        {
+            let conn = state.db.lock();
+            let _ = conn.execute(
+                "UPDATE scan_cache SET size_bytes = 0, scan_status = 'Completed' WHERE path = ?1",
+                [&normalized],
+            );
+            if let Err(e) = crate::domain::audit::logger::log_info_details(
+                &conn, "dir_clear", &normalized, "ok", &serde_json::json!({ "status": "empty" }),
+            ) {
+                tracing::warn!("dir_clear audit write failed: {e}");
+            }
+        }
+        return Ok(result);
+    }
 
     // Deletion happens OUTSIDE any DB lock so a long clear never blocks
     // dashboard/scan commands (design constraint).
     let outcome = crate::domain::cleanup::clear_dir_contents(&dir);
 
+    // Disk-verified residue: what ACTUALLY remains after the deletion, right
+    // now, from the filesystem — never the pre-delete numbers.
+    let residue = crate::infra::fs::size::dir_stats_sync(&dir, 2);
+    let status = if outcome.failed_files > 0 { ClearStatus::Partial } else { ClearStatus::Completed };
+
     let result = DirClearResult {
-        path: decision.normalized_path.clone(),
+        path: normalized.clone(),
         tool: decision.tool,
         dir_type: decision.dir_type,
         removed_files: outcome.removed_files,
         removed_bytes: outcome.removed_bytes,
         failed_files: outcome.failed_files,
+        status,
+        remaining_files: residue.file_count,
+        remaining_bytes: residue.size_bytes,
     };
+
+    // Sync the cache row to the verified post-delete state so every page
+    // (dashboard / reload / environments) sees the truth even before the
+    // frontend triggers the per-tool rescan.
+    {
+        let conn = state.db.lock();
+        let _ = conn.execute(
+            "UPDATE scan_cache SET size_bytes = ?1, scan_status = ?2 WHERE path = ?3",
+            rusqlite::params![
+                result.remaining_bytes as i64,
+                format!("{:?}", residue.status),
+                normalized
+            ],
+        );
+    }
 
     // Audit success (R1-07): structured details for retrieval.
     {
@@ -587,6 +736,9 @@ pub async fn dir_clear(
             "removed_files": result.removed_files,
             "removed_bytes": result.removed_bytes,
             "failed_files": result.failed_files,
+            "status": format!("{:?}", result.status),
+            "remaining_files": result.remaining_files,
+            "remaining_bytes": result.remaining_bytes,
         });
         if let Err(e) = crate::domain::audit::logger::log_info_details(
             &conn, "dir_clear", &result.path, "ok", &details,
@@ -595,6 +747,20 @@ pub async fn dir_clear(
         }
     }
     Ok(result)
+}
+
+/// Re-scan ONE component from disk and refresh its cache rows. The fast
+/// state-refresh path after a delete/migrate/cleanup: per-tool cost instead
+/// of a full scan, migrated_to preserved by `update_tool_cache`.
+#[tauri::command]
+pub async fn rescan_tool(state: State<'_, Arc<AppState>>, tool: ToolType) -> AppResult<DevEnvironment> {
+    let timeout = state.settings.read().scan_timeout_seconds as u64;
+    let env = crate::domain::scanner::default_scan::scan_tool(tool, timeout).await?;
+    {
+        let conn = state.db.lock();
+        crate::services::scan::update_tool_cache(&conn, &env)?;
+    }
+    Ok(env)
 }
 
 /// Resolution details for every directory entry of a tool (R3-12): feeds the

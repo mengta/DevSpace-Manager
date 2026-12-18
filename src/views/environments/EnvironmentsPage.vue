@@ -5,6 +5,7 @@ import Badge from "@/components/Badge.vue";
 import Button from "@/components/Button.vue";
 import { useEnv } from "@/composables/useEnv";
 import { useToolSpecs, type ToolSpecInfo } from "@/composables/useToolSpecs";
+import { useScanStore } from "@/stores/scan";
 import { useToast } from "@/composables/useToast";
 import { useI18n } from "@/i18n";
 import { formatBytes } from "@/utils/format";
@@ -12,6 +13,7 @@ import type { DevEnvironment, ManagedDirectory } from "@/types";
 
 const envApi = useEnv();
 const specsApi = useToolSpecs();
+const scanStore = useScanStore();
 const toast = useToast();
 const { t } = useI18n();
 
@@ -83,6 +85,9 @@ async function runCleanup(env: DevEnvironment) {
   try {
     const summary = await envApi.cleanup(env.tool);
     toast.success(`${t("env.cleanup_done")}: ${summary}`);
+    // State sync: the backend dropped the stale scan_cache rows for every
+    // cleaned path — re-measure this component so sizes reflect the disk.
+    await scanStore.rescanTool(env.tool);
   } catch (e) {
     toast.error((e as Error).message);
   } finally {

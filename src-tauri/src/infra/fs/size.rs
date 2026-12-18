@@ -12,6 +12,18 @@ use crate::error::AppResult;
 /// at least this many entries counted (Timeout keeps a real partial value).
 const CHECK_EVERY: usize = 64;
 
+/// True when `path` itself is a symlink or NTFS junction (reparse point).
+///
+/// Walkers always follow the ROOT entry even with `follow_links(false)`, so
+/// every size/deletion entry point must check this first — otherwise a
+/// DeleteAndLink migration leaves a junction whose real target gets measured
+/// (double counting) or wiped (data loss).
+pub fn is_symlink_root(path: &Path) -> bool {
+    std::fs::symlink_metadata(path)
+        .map(|meta| meta.file_type().is_symlink())
+        .unwrap_or(false)
+}
+
 /// One first-level subdirectory aggregate (direct child of the scanned root).
 #[derive(Debug, Clone, Default)]
 pub struct SubDirStat {
@@ -106,7 +118,9 @@ fn unix_secs(t: std::io::Result<SystemTime>) -> i64 {
 /// outer tokio timeout (`timeout_secs * 2 + 5`) guards against a wedged walk:
 /// when it fires, the shared counters still provide the partial totals.
 pub async fn dir_size_detail(path: &Path, timeout_secs: u64) -> AppResult<SizeOutcome> {
-    if !path.exists() {
+    if !path.exists() || is_symlink_root(path) {
+        // Missing paths and link roots both report zero: a junction's
+        // contents belong to its target, never to the link itself.
         return Ok(SizeOutcome::default());
     }
     let shared = Arc::new(SharedStats::default());
@@ -154,7 +168,7 @@ pub async fn dir_size(path: &Path, timeout_secs: u64) -> AppResult<u64> {
 /// Unaffected by the async rework: migration-side `count_and_size` keeps its
 /// exact-count semantics (NFR-05).
 pub fn dir_size_sync(path: &Path) -> u64 {
-    if !path.exists() {
+    if !path.exists() || is_symlink_root(path) {
         return 0;
     }
     let mut total: u64 = 0;
@@ -170,7 +184,7 @@ pub fn dir_size_sync(path: &Path) -> u64 {
 /// Synchronous detailed statistics for contexts without a tokio runtime
 /// (cleanup preview, measurement helpers).
 pub(crate) fn dir_stats_sync(path: &Path, timeout_secs: u64) -> SizeOutcome {
-    if !path.exists() {
+    if !path.exists() || is_symlink_root(path) {
         return SizeOutcome::default();
     }
     let shared = SharedStats::default();
@@ -188,7 +202,7 @@ pub async fn dir_size_detail_cancellable(
     timeout_secs: u64,
     cancel: Arc<std::sync::atomic::AtomicBool>,
 ) -> SizeOutcome {
-    if !path.exists() {
+    if !path.exists() || is_symlink_root(path) {
         return SizeOutcome::default();
     }
     let shared = Arc::new(SharedStats::default());
@@ -345,5 +359,45 @@ mod tests {
         assert_eq!(status_from(3, false), ScanStatus::Partial);
         assert_eq!(status_from(0, true), ScanStatus::Timeout);
         assert_eq!(status_from(3, true), ScanStatus::Timeout, "timeout wins over partial");
+    }
+
+    // ── link-root protection (AC9: junction targets must never be counted) ──
+
+    #[test]
+    fn symlink_root_size_is_zero_not_target_size() {
+        // Platform-appropriate link: junction on Windows, symlink elsewhere.
+        let real = std::env::temp_dir().join("devspace_size_link_real");
+        let link = std::env::temp_dir().join("devspace_size_link");
+        let _ = std::fs::remove_dir_all(&real);
+        let _ = std::fs::remove_dir_all(&link);
+        std::fs::create_dir_all(&real).unwrap();
+        std::fs::write(real.join("data.bin"), vec![b'x'; 1000]).unwrap();
+
+        let made = if cfg!(windows) {
+            std::fs::create_dir_all(&link).unwrap();
+            crate::infra::winapi::junction::create_junction(&link, &real).is_ok()
+        } else {
+            #[cfg(unix)]
+            {
+                std::os::unix::fs::symlink(&real, &link).is_ok()
+            }
+            #[cfg(not(unix))]
+            {
+                false
+            }
+        };
+        if !made {
+            // Environment cannot create links (no privilege on Windows) —
+            // the invariant still holds for a missing path.
+            assert_eq!(dir_size_sync(&link), 0);
+        } else {
+            assert!(is_symlink_root(&link), "the created root must be detected as a link");
+            assert_eq!(dir_size_sync(&link), 0, "link root must not report target size");
+            let sync = dir_stats_sync(&link, 5);
+            assert_eq!(sync.size_bytes, 0);
+            assert_eq!(sync.file_count, 0);
+        }
+        let _ = std::fs::remove_dir_all(&real);
+        let _ = std::fs::remove_dir_all(&link);
     }
 }

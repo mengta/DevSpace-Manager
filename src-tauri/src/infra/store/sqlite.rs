@@ -43,7 +43,7 @@ pub fn open_db() -> AppResult<Connection> {
 }
 
 /// Current schema version.
-const SCHEMA_VERSION: u32 = 2;
+const SCHEMA_VERSION: u32 = 3;
 
 /// Apply the migration ladder to an already-open connection (exposed for
 /// tests that build in-memory databases).
@@ -68,6 +68,10 @@ pub(crate) fn run_migrations(conn: &Connection) -> AppResult<()> {
     if current < 2 {
         migrate_v2(conn)?;
         mark_version(conn, 2)?;
+    }
+    if current < 3 {
+        migrate_v3(conn)?;
+        mark_version(conn, 3)?;
     }
     Ok(())
 }
@@ -243,6 +247,22 @@ where
     Ok(result)
 }
 
+/// V3 migration (state-sync fix): scan_cache gains `migrated_to` so the
+/// migrated state survives rescan rebuilds and reloads. Before this column
+/// existed, the migrate flow's `UPDATE scan_cache SET migrated_to = ?` was a
+/// silent no-op (`let _ =`), which resurrected the migrate button for
+/// already-migrated directories on every reload.
+pub(crate) fn migrate_v3(conn: &Connection) -> AppResult<()> {
+    let tx = conn.unchecked_transaction()?;
+    tx.execute_batch(
+        "
+        ALTER TABLE scan_cache ADD COLUMN migrated_to TEXT;
+        ",
+    )?;
+    tx.commit()?;
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -296,7 +316,7 @@ mod tests {
         let v: i64 = conn
             .query_row("SELECT MAX(version) FROM schema_version", [], |r| r.get(0))
             .unwrap();
-        assert_eq!(v, 2);
+        assert_eq!(v, 3);
     }
 
     #[test]

@@ -596,8 +596,29 @@ pub struct EnvUsage {
     pub size_bytes: u64,
 }
 
+/// Disk-verified outcome classification of a `dir_clear` run. The frontend
+/// derives button visibility from this — never from the pre-delete state.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "../src/types/")]
+#[serde(rename_all = "snake_case")]
+pub enum ClearStatus {
+    /// Every file removed; only deletable files were involved.
+    Completed,
+    /// Some files failed to delete (locked by a process / read-only) —
+    /// a partial success that must NOT be reported as fully cleared.
+    Partial,
+    /// The path did not exist before the call — treated as already cleared.
+    Empty,
+    /// The path was a junction/symlink; only the link itself was removed
+    /// (the real migration target stays untouched).
+    LinkOnly,
+}
+
 /// Result of a `dir_clear` command (T1-05): structured instead of a text
 /// summary so the frontend can surface per-file failures (R1-12).
+///
+/// `remaining_*` is a DISK-VERIFIED residue count taken after the deletion —
+/// the UI must trust it over any cached size (R-状态同步: 展示大小=实际占用).
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[ts(export, export_to = "../src/types/")]
 pub struct DirClearResult {
@@ -608,6 +629,11 @@ pub struct DirClearResult {
     pub removed_files: u64,
     pub removed_bytes: u64,
     pub failed_files: u64,
+    pub status: ClearStatus,
+    /// Files still under the path after the deletion (0 when fully cleared).
+    pub remaining_files: u64,
+    /// Bytes still occupied by the path after the deletion.
+    pub remaining_bytes: u64,
 }
 
 /// A migration suggestion surfaced by onboarding.

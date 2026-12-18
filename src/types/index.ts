@@ -195,6 +195,9 @@ export interface ManagedDirectory {
   resolve_source: ResolveSource;
 }
 
+/** Disk-verified outcome of a `dir_clear` run (serde snake_case). */
+export type ClearStatus = "completed" | "partial" | "empty" | "link_only";
+
 /** Result of the `dir_clear` command (T1-05). */
 export interface DirClearResult {
   path: string;
@@ -203,6 +206,12 @@ export interface DirClearResult {
   removed_files: number;
   removed_bytes: number;
   failed_files: number;
+  /** Backend-verified outcome; the UI derives button state from this. */
+  status: ClearStatus;
+  /** Files still under the path after the deletion (disk-verified). */
+  remaining_files: number;
+  /** Bytes still occupied by the path after the deletion. */
+  remaining_bytes: number;
 }
 
 export interface MigrationTask {

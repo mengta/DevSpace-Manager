@@ -85,6 +85,7 @@ pub fn run() {
 
             api::commands::scan_get_cached,
             api::commands::scan_refresh,
+            api::commands::rescan_tool,
             // migrate
             api::commands::migrate_precheck,
             api::commands::migrate_detect_occupancy,
