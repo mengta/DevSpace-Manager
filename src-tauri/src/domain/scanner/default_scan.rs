@@ -21,22 +21,24 @@ async fn build_environment(cap: &ToolCapability, size_timeout_secs: u64) -> DevE
     let (installed, version, executable_path) = detect_installation(cap);
     let mut directories = Vec::new();
     for spec in &cap.directories {
-        let path = resolve_dir(spec);
-        let Some(path) = path else { continue };
+        let Some((path, resolve_source)) = resolve_dir(spec) else { continue };
         let exists = path.exists();
-        let size_bytes = if exists {
-            crate::infra::fs::size::dir_size(&path, size_timeout_secs)
-                .await
-                .unwrap_or(0)
+        let outcome = if exists {
+            Some(
+                crate::infra::fs::size::dir_size_detail(&path, size_timeout_secs)
+                    .await
+                    .unwrap_or_default(),
+            )
         } else {
-            0
+            None
         };
+        let path_str = path.to_string_lossy().to_string();
         directories.push(ManagedDirectory {
             id: format!("{:?}-{}", cap.tool, spec.dir_type as u8),
             tool: cap.tool,
             dir_type: spec.dir_type,
-            path: path.to_string_lossy().to_string(),
-            size_bytes,
+            path: path_str.clone(),
+            size_bytes: outcome.as_ref().map(|o| o.size_bytes).unwrap_or(0),
             installed: exists,
             migratable: exists,
             not_migratable_reason: if exists {
@@ -46,6 +48,12 @@ async fn build_environment(cap: &ToolCapability, size_timeout_secs: u64) -> DevE
             },
             migrated_to: None,
             config_key: spec.config_key.clone(),
+            drive_letter: crate::domain::models::drive_letter_of(&path_str),
+            scan_status: outcome
+                .as_ref()
+                .map(|o| o.status)
+                .unwrap_or(crate::domain::models::ScanStatus::Completed),
+            resolve_source,
         });
     }
     DevEnvironment {
@@ -60,15 +68,20 @@ async fn build_environment(cap: &ToolCapability, size_timeout_secs: u64) -> DevE
     }
 }
 
-fn resolve_dir(spec: &crate::domain::scanner::tool_table::DirSpec) -> Option<PathBuf> {
-    if let Some(env_var) = &spec.env_override {
-        if let Ok(val) = std::env::var(env_var) {
-            if !val.is_empty() {
-                return Some(PathBuf::from(val));
-            }
-        }
+/// Resolve a spec dir through the three-tier resolver (T3-02): the resolved
+/// path plus the source used (R3-12 groundwork).
+fn resolve_dir(spec: &crate::domain::scanner::tool_table::DirSpec)
+-> Option<(PathBuf, crate::domain::models::ResolveSource)> {
+    let input = crate::domain::scanner::resolver::TieredInput {
+        path: &spec.default_path,
+        env_override: spec.env_override.as_deref(),
+        probe_id: spec.probe_id.as_deref(),
+    };
+    let r = crate::domain::scanner::resolver::resolve_input(input);
+    if r.path.as_os_str().is_empty() {
+        return None;
     }
-    expand_path(&spec.default_path)
+    Some((r.path, r.source))
 }
 
 /// Detect whether a tool is installed by looking for its executable on PATH

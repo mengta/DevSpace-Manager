@@ -12,16 +12,55 @@ pub async fn scan_default(conn: &Connection, size_timeout_secs: u64) -> AppResul
     Ok(envs)
 }
 
+/// Read-side drive-letter fallback (R1-09): resolve missing drive letters
+/// from the path and write them back once. Rows that cannot be resolved stay
+/// NULL and are warned — per-drive statistics exclude them (R1-10).
+pub fn backfill_drive_letters(conn: &Connection) {
+    let mut stmt = match conn.prepare("SELECT path FROM scan_cache WHERE drive_letter IS NULL") {
+        Ok(s) => s,
+        Err(e) => {
+            tracing::warn!("scan_cache drive-letter fallback query failed: {e}");
+            return;
+        }
+    };
+    let paths: Vec<String> = stmt
+        .query_map([], |r| r.get(0))
+        .map(|rows| rows.filter_map(|e| e.ok()).collect())
+        .unwrap_or_default();
+    drop(stmt);
+    for path in paths {
+        match crate::domain::models::drive_letter_of(&path) {
+            Some(d) => {
+                if let Err(e) = conn.execute(
+                    "UPDATE scan_cache SET drive_letter = ?1 WHERE path = ?2 AND drive_letter IS NULL",
+                    rusqlite::params![d, path],
+                ) {
+                    tracing::warn!("scan_cache drive_letter backfill failed: {e}");
+                }
+            }
+            None => {
+                tracing::warn!(
+                    "scan_cache row has no resolvable drive letter, excluded from per-drive stats: {}",
+                    path
+                );
+            }
+        }
+    }
+}
+
 /// Return the most recent cached scan result, or `None`.
 pub fn get_cached(conn: &Connection) -> AppResult<Option<Vec<DevEnvironment>>> {
     let count: i64 = conn.query_row("SELECT COUNT(*) FROM scan_cache", [], |r| r.get(0))?;
     if count == 0 {
         return Ok(None);
     }
+    // Legacy rows without a drive letter get one from their path (R1-09).
+    backfill_drive_letters(conn);
     // Reconstruct a minimal view: the cache stores per-directory rows; we group
     // by tool into DevEnvironment stubs. Full reconstruction is best-effort.
     let mut stmt = conn.prepare(
-        "SELECT tool, dir_type, path, size_bytes, installed, migratable, not_migratable_reason
+        "SELECT tool, dir_type, path, size_bytes, installed, migratable, not_migratable_reason,
+                drive_letter, scan_status, resolve_source
          FROM scan_cache ORDER BY tool",
     )?;
     let rows = stmt.query_map([], |r| {
@@ -33,11 +72,18 @@ pub fn get_cached(conn: &Connection) -> AppResult<Option<Vec<DevEnvironment>>> {
             r.get::<_, i64>(4)?,
             r.get::<_, i64>(5)?,
             r.get::<_, Option<String>>(6)?,
+            r.get::<_, Option<String>>(7)?,
+            r.get::<_, String>(8)?,
+            r.get::<_, String>(9)?,
         ))
     })?;
     let mut envs: std::collections::HashMap<String, DevEnvironment> = std::collections::HashMap::new();
     for row in rows {
-        let (tool, dir_type, path, size, installed, migratable, reason) = row?;
+        let (tool, dir_type, path, size, installed, migratable, reason, drive, status, source) =
+            row?;
+        // Rows the fallback could not resolve stay None (R1-10: excluded
+        // from per-drive statistics downstream).
+        let drive_letter = drive;
         let env = envs.entry(tool.clone()).or_insert_with(|| DevEnvironment {
             tool: parse_tool(&tool),
             display_name: tool.clone(),
@@ -59,6 +105,9 @@ pub fn get_cached(conn: &Connection) -> AppResult<Option<Vec<DevEnvironment>>> {
             not_migratable_reason: reason,
             migrated_to: None,
             config_key: None,
+            drive_letter,
+            scan_status: parse_scan_status(&status),
+            resolve_source: parse_resolve_source(&source),
         });
     }
     Ok(Some(envs.into_values().collect()))
@@ -76,8 +125,9 @@ pub fn cache_scan(conn: &Connection, envs: &[DevEnvironment]) -> AppResult<()> {
     for env in envs {
         for dir in &env.directories {
             conn.execute(
-                "INSERT INTO scan_cache (tool, dir_type, path, size_bytes, installed, migratable, not_migratable_reason, scanned_at)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+                "INSERT INTO scan_cache (tool, dir_type, path, size_bytes, installed, migratable, not_migratable_reason, scanned_at,
+                                         drive_letter, scan_status, resolve_source)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
                 rusqlite::params![
                     format!("{:?}", dir.tool),
                     format!("{:?}", dir.dir_type),
@@ -87,6 +137,9 @@ pub fn cache_scan(conn: &Connection, envs: &[DevEnvironment]) -> AppResult<()> {
                     dir.migratable as i64,
                     dir.not_migratable_reason,
                     now,
+                    dir.drive_letter,
+                    format!("{:?}", dir.scan_status),
+                    format!("{:?}", dir.resolve_source),
                 ],
             )?;
         }
@@ -99,6 +152,20 @@ fn parse_tool(s: &str) -> crate::domain::models::ToolType {
 }
 fn parse_dir_type(s: &str) -> crate::domain::models::DirType {
     serde_json::from_str(&format!("\"{}\"", s)).unwrap_or(crate::domain::models::DirType::Cache)
+}
+fn parse_scan_status(s: &str) -> crate::domain::models::ScanStatus {
+    match s {
+        "Partial" => crate::domain::models::ScanStatus::Partial,
+        "Timeout" => crate::domain::models::ScanStatus::Timeout,
+        _ => crate::domain::models::ScanStatus::Completed,
+    }
+}
+fn parse_resolve_source(s: &str) -> crate::domain::models::ResolveSource {
+    match s {
+        "Env" => crate::domain::models::ResolveSource::Env,
+        "Probed" => crate::domain::models::ResolveSource::Probed,
+        _ => crate::domain::models::ResolveSource::Inferred,
+    }
 }
 
 #[allow(dead_code)]

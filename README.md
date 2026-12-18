@@ -6,12 +6,12 @@
 
 ## 特性
 
-- **9 类工具支持**：Docker、Maven、Gradle、Node.js、npm、pnpm、Python、Rust、WSL
+- **15 类工具支持**：Docker、Maven、Gradle、Node.js、npm、pnpm、Python、Rust（Cargo）、WSL、Hugging Face、Go、Playwright、uv、Yarn、系统临时目录
 - **4 种迁移策略**：官方配置改写、NTFS Junction、符号链接、文件复制
 - **2 级完整性校验**：快速校验（文件大小比对）、严格校验（SHA-256 哈希）
 - **可追踪、可验证、可回滚**：每次迁移生成快照，校验失败自动回滚
 - **安全优先**：不主动删除源文件，不修改项目源码，保护名单防止误操作
-- **自动化规则**：磁盘阈值告警/自动迁移、新缓存自动迁移、定时扫描
+- **磁盘告警**：可用空间低于阈值时提醒
 - **深色主题 UI**：VS Code 风格，简洁高效
 
 ## 系统要求
@@ -24,7 +24,7 @@
 
 ### 从发布版安装
 
-前往 [Releases](https://github.com/devspace-manager/devspace-manager/releases) 页面下载 MSI 安装包，双击安装即可。
+前往 [Releases](https://github.com/mengta/DevSpace-Manager/releases) 页面下载 MSI 安装包，双击安装即可。
 
 ### 从源码构建
 
@@ -58,7 +58,7 @@ npm run tauri build
 - **迁移中心**：选择源目录、目标磁盘、迁移策略，执行迁移
 - **环境管理**：查看各工具详情，健康检查，恢复已迁移目录
 - **迁移任务**：查看任务列表、进度、日志，支持取消/重试/回滚
-- **自动化规则**：创建阈值告警、自动迁移、定时扫描规则
+- **阈值告警**：磁盘可用空间低于阈值时提醒
 - **设置**：配置默认策略、保护路径、日志、快照保留
 
 ### 迁移策略说明

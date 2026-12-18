@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { DevEnvironment } from "@/types";
+import type { DevEnvironment, DirClearResult } from "@/types";
 
 export function useScan() {
   return {
@@ -7,6 +7,9 @@ export function useScan() {
 
     getCached: () => invoke<DevEnvironment[] | null>("scan_get_cached"),
     refresh: () => invoke<DevEnvironment[]>("scan_refresh"),
-    clear: (path: string) => invoke<string>("dir_clear", { path }),
+    // T1-05: structured result; `confirm` gates Dependency-type clears
+    // (R1-06) — the backend guard is the actual safety boundary.
+    clear: (path: string, confirm?: boolean) =>
+      invoke<DirClearResult>("dir_clear", { path, confirm }),
   };
 }

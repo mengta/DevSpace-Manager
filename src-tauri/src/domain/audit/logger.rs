@@ -81,6 +81,30 @@ pub fn log_error(
     )
 }
 
+/// Convenience: log an info-level operation with structured JSON details
+/// (R1-07: cleanup audit carries tool/dir_type/confirm/counts).
+pub fn log_info_details(
+    conn: &Connection,
+    operation: &str,
+    target: &str,
+    result: &str,
+    details: &serde_json::Value,
+) -> AppResult<()> {
+    log(
+        conn,
+        &AuditRecord {
+            ts: chrono::Utc::now().timestamp(),
+            level: LogLevel::Info,
+            operation: operation.to_string(),
+            target: target.to_string(),
+            result: result.to_string(),
+            operator: whoami(),
+            task_id: None,
+            details: Some(details.to_string()),
+        },
+    )
+}
+
 /// Query audit logs by task id and/or time range.
 pub fn query(
     conn: &Connection,
@@ -153,5 +177,23 @@ mod tests {
         log_info(&conn, "test_op", "C:\\test", "ok", Some("task-1")).unwrap();
         let rows = query(&conn, Some("task-1"), None, None, 10).unwrap();
         assert!(rows.iter().any(|r| r.operation == "test_op"));
+    }
+
+    #[test]
+    fn log_details_roundtrip() {
+        let conn = crate::infra::store::sqlite::open_db().unwrap();
+        let details = serde_json::json!({
+            "tool": "Maven", "dir_type": "Dependency", "confirm": true,
+            "removed_files": 3, "removed_bytes": 4096, "failed_files": 1,
+        });
+        log_info_details(&conn, "dir_clear", "C:\\t", "ok", &details).unwrap();
+        let rows = query(&conn, None, None, None, 5).unwrap();
+        let hit = rows
+            .iter()
+            .find(|r| r.operation == "dir_clear" && r.target == "C:\\t")
+            .expect("dir_clear record must exist");
+        let back: serde_json::Value = serde_json::from_str(hit.details.as_deref().unwrap()).unwrap();
+        assert_eq!(back["tool"], "Maven");
+        assert_eq!(back["failed_files"], 1);
     }
 }

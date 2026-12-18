@@ -5,17 +5,40 @@ import Card from "@/components/Card.vue";
 import Button from "@/components/Button.vue";
 import Badge from "@/components/Badge.vue";
 import AlertBar from "@/components/AlertBar.vue";
+import ConfirmClearDialog from "@/components/cleanup/ConfirmClearDialog.vue";
+import CleanupPreviewDialog from "@/components/cleanup/CleanupPreviewDialog.vue";
+import CleanupBatchResult from "@/components/cleanup/CleanupBatchResult.vue";
 import { useScanStore } from "@/stores/scan";
 import { useToast } from "@/composables/useToast";
+import { useCleanup } from "@/composables/useCleanup";
 import { useI18n } from "@/i18n";
 import { formatBytes } from "@/utils/format";
-import { type DevEnvironment, type ManagedDirectory } from "@/types";
+import { clearButtonVisibility, isIncompleteScan, sizeDisplay, isBatchSelectable } from "@/utils/clearPolicy";
+import { describeError } from "@/types/error";
+import {
+  type DevEnvironment,
+  type ManagedDirectory,
+  type CleanupItemReport,
+  type CleanupRequest,
+  ScanStatus,
+  DirType,
+} from "@/types";
 
 const router = useRouter();
 const store = useScanStore();
 const toast = useToast();
+const cleanup = useCleanup();
 const { t } = useI18n();
 const expanded = ref<Set<string>>(new Set());
+
+// R1-08: pending clear target awaiting the Dependency second confirmation.
+const confirmTarget = ref<ManagedDirectory | null>(null);
+
+// Batch-2 (T2-06): preview/batch-result dialog state.
+const batchPreviewOpen = ref(false);
+const batchResultOpen = ref(false);
+const batchRunning = ref(false);
+const batchReports = ref<CleanupItemReport[]>([]);
 
 onMounted(async () => {
   await store.loadCached();
@@ -39,15 +62,66 @@ function goMigrate(dir: ManagedDirectory, env: DevEnvironment) {
   });
 }
 
-async function clearDir(dir: ManagedDirectory) {
-  if (!confirm(t("scan.clear_confirm"))) return;
+function onClearClick(dir: ManagedDirectory) {
+  const visibility = clearButtonVisibility(dir.dir_type);
+  if (visibility === "hidden") return;
+  if (visibility === "confirm") {
+    confirmTarget.value = dir;
+    return;
+  }
+  void clearDir(dir, false);
+}
+
+async function clearDir(dir: ManagedDirectory, confirm: boolean) {
+  if (!confirm && !window.confirm(t("scan.clear_confirm"))) return;
   try {
-    const summary = await store.clear(dir.path);
-    toast.success(`${t("scan.clear_done")}: ${summary}`);
+    const result = await store.clear(dir.path, confirm);
+    let message = `${t("scan.clear_done")}: ${t("scan.clear_done_files", {
+      n: result.removed_files,
+      size: formatBytes(result.removed_bytes),
+    })}`;
+    if (result.failed_files > 0) {
+      message += ` · ${t("scan.clear_failed_note", { n: result.failed_files })}`;
+    }
+    toast.success(message);
     // Sizes changed — refresh the scan cache right away (fast scan).
     await store.refresh();
   } catch (e) {
-    toast.error((e as Error).message);
+    toast.error(describeError(e as { code: string; message: string }));
+  }
+}
+
+// ── batch cleanup (T2-06, D4 final selection rules) ────────────────────
+
+const selectedDirs = computed(() =>
+  store.environments
+    .flatMap((e) => e.directories)
+    .filter((d) => store.isSelected(d.id))
+);
+
+function openBatchPreview() {
+  if (selectedDirs.value.length === 0) return;
+  batchPreviewOpen.value = true;
+}
+
+async function runBatchClean() {
+  batchRunning.value = true;
+  try {
+    // Items were confirmed in the preview dialog (dependency warning shown),
+    // so confirm=true for every item; the backend still risk-gates each one.
+    const requests: CleanupRequest[] = selectedDirs.value.map((d) => ({
+      tool: d.tool,
+      path: d.path,
+      confirm: true,
+    }));
+    batchReports.value = await cleanup.execute(requests);
+    batchPreviewOpen.value = false;
+    batchResultOpen.value = true;
+    await store.refresh();
+  } catch (e) {
+    toast.error(describeError(e as { code: string; message: string }));
+  } finally {
+    batchRunning.value = false;
   }
 }
 
@@ -68,6 +142,14 @@ const totalSize = computed(() =>
     0
   )
 );
+
+function dirSizeLabel(dir: ManagedDirectory): string {
+  return sizeDisplay(dir.scan_status ?? ScanStatus.Completed, dir.size_bytes, formatBytes);
+}
+
+function dirStatsIncomplete(dir: ManagedDirectory): boolean {
+  return isIncompleteScan(dir.scan_status ?? ScanStatus.Completed);
+}
 
 function healthTone(env: DevEnvironment): "success" | "danger" | "neutral" {
   switch (env.health) {
@@ -97,6 +179,14 @@ function healthLabel(env: DevEnvironment): string {
     <div class="scan-page__head">
       <h2 class="page-title">{{ t("scan.title") }}</h2>
       <div class="scan-page__actions">
+        <Button
+          variant="danger"
+          :loading="batchRunning"
+          :disabled="store.selectedCount === 0"
+          @click="openBatchPreview"
+        >
+          {{ t("cleanup.batch_btn") }} ({{ store.selectedCount }})
+        </Button>
         <Button variant="primary" :loading="store.scanning" @click="scan()">
           {{ t("scan.start") }}
         </Button>
@@ -142,9 +232,26 @@ function healthLabel(env: DevEnvironment): string {
               :class="{ 'dir-item--expanded': expanded.has(dir.id) }"
             >
               <div class="dir-item__head" @click="toggle(dir.id)">
+                <!-- D4 final: batch selection — Cache+Completed only. -->
+                <input
+                  type="checkbox"
+                  class="dir-item__select"
+                  :checked="store.isSelected(dir.id)"
+                  :disabled="!isBatchSelectable(dir)"
+                  :title="isBatchSelectable(dir)
+                    ? t('cleanup.risk_' + (dir.dir_type === DirType.Cache ? 'safe' : dir.dir_type === DirType.Dependency ? 'dependency' : 'data').toLowerCase() as string)
+                    : ''"
+                  @click.stop
+                  @change="store.toggleSelect(dir.id)"
+                />
                 <span class="dir-item__type">{{ dir.dir_type }}</span>
                 <span class="dir-item__path" :title="dir.path">{{ dir.path }}</span>
-                <span class="dir-item__size">{{ formatBytes(dir.size_bytes) }}</span>
+                <Badge
+                  v-if="dirStatsIncomplete(dir)"
+                  tone="warning"
+                  :label="t('scan.incomplete_stats')"
+                />
+                <span class="dir-item__size">{{ dirSizeLabel(dir) }}</span>
                 <Badge
                   v-if="dir.migrated_to"
                   tone="success"
@@ -170,11 +277,15 @@ function healthLabel(env: DevEnvironment): string {
                 >
                   {{ t("scan.migrate_this") }}
                 </Button>
+                <!-- R1-08: visibility mirrors the backend guard policy —
+                     Cache clears directly, Dependency via confirm dialog,
+                     Data never shows a clear button. -->
                 <Button
-                  v-if="dir.migratable && !dir.migrated_to"
+                  v-if="dir.migratable && !dir.migrated_to
+                    && clearButtonVisibility(dir.dir_type) !== 'hidden'"
                   variant="danger"
                   size="sm"
-                  @click="clearDir(dir)"
+                  @click="onClearClick(dir)"
                 >
                   {{ t("scan.clear_btn") }}
                 </Button>
@@ -190,6 +301,27 @@ function healthLabel(env: DevEnvironment): string {
         </div>
       </Card>
     </div>
+
+    <!-- R1-08: second confirmation for Dependency-type directories (Q5). -->
+    <ConfirmClearDialog
+      :model-value="confirmTarget !== null"
+      :path="confirmTarget?.path ?? ''"
+      @update:model-value="(v) => { if (!v) confirmTarget = null; }"
+      @confirm="async () => { const d = confirmTarget; confirmTarget = null; if (d) await clearDir(d, true); }"
+    />
+
+    <!-- T2-06: batch preview before execution + per-item results after. -->
+    <CleanupPreviewDialog
+      :model-value="batchPreviewOpen"
+      :items="selectedDirs"
+      @update:model-value="batchPreviewOpen = $event"
+      @confirm="runBatchClean"
+    />
+    <CleanupBatchResult
+      :model-value="batchResultOpen"
+      :reports="batchReports"
+      @update:model-value="batchResultOpen = $event"
+    />
   </div>
 </template>
 

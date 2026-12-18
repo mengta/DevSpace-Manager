@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
 import { invoke } from "@tauri-apps/api/core";
 import { describeError, type AppError } from "@/types/error";
@@ -7,21 +7,51 @@ import { useI18n } from "@/i18n";
 import { useEvents } from "@/composables/useEvents";
 import { useToast } from "@/composables/useToast";
 import ToastContainer from "@/components/ToastContainer.vue";
+import ToolboxPalette from "@/modules/developer-toolbox/components/ToolboxPalette.vue";
+import { useToolPalette } from "@/modules/developer-toolbox/composables/useToolPalette";
 
 const { t } = useI18n();
 const events = useEvents();
 const toast = useToast();
 const router = useRouter();
 const bootError = ref<string | null>(null);
+const { openPalette } = useToolPalette();
 
-const navItems = computed(() => [
-  { path: "/dashboard", label: t("nav.dashboard"), icon: "▤" },
-  { path: "/scan", label: t("nav.scan"), icon: "🔍" },
+// Global Ctrl+K: tool palette (works from any page; selecting a tool jumps to /toolbox).
+function onPaletteHotkey(e: KeyboardEvent): void {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+    e.preventDefault();
+    openPalette();
+  }
+}
 
-  { path: "/environments", label: t("nav.environments"), icon: "⚙" },
-  { path: "/tasks", label: t("nav.tasks"), icon: "☰" },
-  { path: "/settings", label: t("nav.settings"), icon: "✦" },
+const navGroups = computed(() => [
+  {
+    label: t("nav.group_space"),
+    items: [
+      { path: "/dashboard", label: t("nav.dashboard"), icon: "▤" },
+      { path: "/scan", label: t("nav.scan"), icon: "🔍" },
+      { path: "/environments", label: t("nav.environments"), icon: "⚙" },
+      { path: "/tasks", label: t("nav.tasks"), icon: "☰" },
+    ],
+  },
+  {
+    label: t("nav.group_toolbox"),
+    items: [{ path: "/toolbox", label: t("nav.toolbox"), icon: "⚒" }],
+  },
+  {
+    label: t("nav.group_misc"),
+    items: [{ path: "/settings", label: t("nav.settings"), icon: "✦" }],
+  },
 ]);
+
+onMounted(() => {
+  window.addEventListener("keydown", onPaletteHotkey);
+});
+
+onBeforeUnmount(() => {
+  window.removeEventListener("keydown", onPaletteHotkey);
+});
 
 onMounted(async () => {
   // Global disk-threshold alerts (fired by the background monitor).
@@ -53,11 +83,16 @@ onMounted(async () => {
         <span class="brand-name">DevSpace Manager</span>
       </div>
       <ul class="nav-list">
-        <li v-for="item in navItems" :key="item.path">
-          <router-link :to="item.path" class="nav-link" active-class="nav-link--active">
-            <span class="nav-icon">{{ item.icon }}</span>
-            <span class="nav-label">{{ item.label }}</span>
-          </router-link>
+        <li v-for="group in navGroups" :key="group.label" class="nav-group">
+          <div class="nav-group__label">{{ group.label }}</div>
+          <ul class="nav-group__items">
+            <li v-for="item in group.items" :key="item.path">
+              <router-link :to="item.path" class="nav-link" active-class="nav-link--active">
+                <span class="nav-icon">{{ item.icon }}</span>
+                <span class="nav-label">{{ item.label }}</span>
+              </router-link>
+            </li>
+          </ul>
         </li>
       </ul>
       <div class="sidebar-footer">
@@ -69,6 +104,7 @@ onMounted(async () => {
       <router-view />
     </main>
     <ToastContainer />
+    <ToolboxPalette />
   </div>
 </template>
 
@@ -116,6 +152,21 @@ onMounted(async () => {
   padding: var(--space-2);
   flex: 1;
   overflow-y: auto;
+}
+.nav-group {
+  margin-bottom: var(--space-3);
+}
+.nav-group__label {
+  padding: var(--space-1) var(--space-3);
+  font-size: var(--font-size-xs);
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.nav-group__items {
+  list-style: none;
+  margin: 0;
+  padding: 0;
 }
 .nav-link {
   display: flex;

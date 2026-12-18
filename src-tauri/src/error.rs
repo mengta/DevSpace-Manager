@@ -42,6 +42,11 @@ pub enum AppError {
 
     #[error("tool unhealthy: {0}")]
     ToolUnhealthy(String),
+
+    #[error("safety policy rejected: {0}")]
+    /// The safety guard chain refused the operation (ownership mismatch,
+    /// protected path, forbidden DirType, missing confirmation).
+    SafetyRejected(String),
 }
 
 impl AppError {
@@ -60,6 +65,7 @@ impl AppError {
             AppError::IoError(_) => "IO_ERROR",
             AppError::DbError(_) => "DB_ERROR",
             AppError::ToolUnhealthy(_) => "TOOL_UNHEALTHY",
+            AppError::SafetyRejected(_) => "SAFETY_REJECTED",
         }
     }
 
@@ -130,6 +136,7 @@ mod tests {
         assert_eq!(AppError::IoError("x".into()).code(), "IO_ERROR");
         assert_eq!(AppError::DbError("x".into()).code(), "DB_ERROR");
         assert_eq!(AppError::ToolUnhealthy("x".into()).code(), "TOOL_UNHEALTHY");
+        assert_eq!(AppError::SafetyRejected("x".into()).code(), "SAFETY_REJECTED");
     }
 
     #[test]

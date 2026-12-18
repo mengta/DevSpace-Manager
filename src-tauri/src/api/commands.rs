@@ -492,74 +492,141 @@ pub async fn env_restore(
 
 /// Run the configured cleanup policy for a tool (shell command or stale-file
 /// pruning). Returns a human-readable summary for the UI toast.
+///
+/// T2-05: signature kept (NFR-06), execution now flows through the unified
+/// batch executor with legacy options (no incomplete-stats gate, explicit
+/// confirm=true) so the AK-history / one-click import entry points behave
+/// exactly as before while inheriting the truthful counting semantics.
 #[tauri::command]
-pub async fn env_cleanup(
+pub async fn env_cleanup(state: State<'_, Arc<AppState>>, tool: ToolType) -> AppResult<String> {
+    let protected = state.settings.read().protected_paths.clone();
+    let conn = state.db.lock();
+    let reports = crate::domain::cleanup::execute::execute_batch(
+        &conn,
+        &protected,
+        &[crate::domain::models::CleanupRequest { tool, path: None, confirm: true }],
+        crate::domain::cleanup::execute::ExecuteOptions::legacy(),
+    )?;
+    Ok(crate::domain::cleanup::execute::first_item_summary(&reports))
+}
+
+/// Single/batch cleanup execution (R2-03, T2-05). Items run serially; each
+/// one passes the full guard chain, is risk-gated and independently audited.
+/// Failures/skips never abort the rest of the batch. An empty list is a
+/// parameter error.
+#[tauri::command]
+pub async fn cleanup_execute(
     state: State<'_, Arc<AppState>>,
-    tool: ToolType,
-) -> AppResult<String> {
-    let report = crate::domain::scanner::specs::cleanup_tool(tool)?;
-    let tool_name = format!("{:?}", tool);
-    let summary = if report.removed_files > 0 {
-        format!(
-            "{}：删除 {} 个过期文件，释放 {}",
-            report.mode,
-            report.removed_files,
-            {
-                use std::fmt::Write as _;
-                let mut s = String::new();
-                let mut bytes = report.removed_bytes;
-                for unit in ["B", "KB", "MB", "GB"] {
-                    if bytes < 1024 {
-                        let _ = write!(s, "{} {}", bytes, unit);
-                        break;
-                    }
-                    bytes /= 1024;
-                }
-                s
-            }
-        )
-    } else if !report.output.is_empty() {
-        format!("{}：{}", report.mode, report.output)
-    } else {
-        format!("{}：无过期文件需要清理", report.mode)
-    };
-    {
-        let conn = state.db.lock();
-        crate::domain::audit::logger::log_info(
-            &conn,
-            "cleanup",
-            &tool_name,
-            &summary,
-            None,
-        )?;
-    }
-    Ok(summary)
+    requests: Vec<crate::domain::models::CleanupRequest>,
+) -> AppResult<Vec<crate::domain::models::CleanupItemReport>> {
+    let protected = state.settings.read().protected_paths.clone();
+    let conn = state.db.lock();
+    crate::domain::cleanup::execute::execute_batch(
+        &conn,
+        &protected,
+        &requests,
+        crate::domain::cleanup::execute::ExecuteOptions::batch(),
+    )
 }
 
 /// Wipe every file under a scanned cache directory (root kept). High-risk:
-/// guarded by absolute-path check, UI double-confirm and audit logging.
+/// the FULL safety chain runs in the backend (normalize → ownership →
+/// protected paths → DirType permission); the UI button is display guidance
+/// only (R1-01..R1-07, NFR-03). Deletions run outside any DB lock.
 #[tauri::command]
-pub async fn dir_clear(state: State<'_, Arc<AppState>>, path: String) -> AppResult<String> {
-    let dir = PathBuf::from(&path);
-    if !dir.is_absolute() {
-        return Err(AppError::CheckFailed(format!("路径必须是绝对路径: {}", path)));
-    }
-    let (files, bytes) = crate::domain::cleanup::clear_dir_contents(&dir);
-    let mut size = bytes;
-    let mut human = String::new();
-    for unit in ["B", "KB", "MB", "GB"] {
-        if size < 1024 {
-            human = format!("{} {}", size, unit);
-            break;
+pub async fn dir_clear(
+    state: State<'_, Arc<AppState>>,
+    path: String,
+    confirm: Option<bool>,
+) -> AppResult<DirClearResult> {
+    // Snapshot the protected list without holding the settings lock during
+    // the (potentially long) deletion.
+    let protected = state.settings.read().protected_paths.clone();
+
+    // Guard chain: pure computation, no filesystem writes.
+    let decision = match crate::domain::cleanup::guard::check_dir_clear(&path, confirm, &protected) {
+        Ok(d) => d,
+        Err(err) => {
+            // Audit the refusal too (R1-07). A failed audit write must not
+            // mask the rejection (NFR-08 guard).
+            {
+                let conn = state.db.lock();
+                let details = serde_json::json!({ "confirm": confirm, "rejected": err.message() });
+                if let Err(e) = crate::domain::audit::logger::log_info_details(
+                    &conn, "dir_clear", &path, "rejected", &details,
+                ) {
+                    tracing::warn!("dir_clear audit write failed: {e}");
+                }
+            }
+            return Err(err);
         }
-        size /= 1024;
-    }
-    let summary = format!("删除 {} 个文件，释放 {}", files, human);
+    };
+
+    let dir = crate::domain::cleanup::guard::ensure_exists(&decision.normalized_path)?;
+
+    // Deletion happens OUTSIDE any DB lock so a long clear never blocks
+    // dashboard/scan commands (design constraint).
+    let outcome = crate::domain::cleanup::clear_dir_contents(&dir);
+
+    let result = DirClearResult {
+        path: decision.normalized_path.clone(),
+        tool: decision.tool,
+        dir_type: decision.dir_type,
+        removed_files: outcome.removed_files,
+        removed_bytes: outcome.removed_bytes,
+        failed_files: outcome.failed_files,
+    };
+
+    // Audit success (R1-07): structured details for retrieval.
     {
         let conn = state.db.lock();
-        crate::domain::audit::logger::log_info(&conn, "dir_clear", &path, &summary, None)?;
+        let details = serde_json::json!({
+            "tool": format!("{:?}", result.tool),
+            "dir_type": format!("{:?}", result.dir_type),
+            "confirm": confirm,
+            "removed_files": result.removed_files,
+            "removed_bytes": result.removed_bytes,
+            "failed_files": result.failed_files,
+        });
+        if let Err(e) = crate::domain::audit::logger::log_info_details(
+            &conn, "dir_clear", &result.path, "ok", &details,
+        ) {
+            tracing::warn!("dir_clear audit write failed: {e}");
+        }
     }
-    Ok(summary)
+    Ok(result)
+}
+
+/// Resolution details for every directory entry of a tool (R3-12): feeds the
+/// 「已探测/推断」 labels on the scan page and AC3-4/3-5/3-6 verification.
+#[tauri::command]
+pub async fn resolve_tool_paths(
+    tool: ToolType,
+) -> AppResult<Vec<crate::domain::models::ResolvedDirInfo>> {
+    let os = crate::domain::scanner::specs::current_os();
+    let name = format!("{:?}", tool);
+    let mut out = Vec::new();
+    for spec in crate::domain::scanner::specs::load().tools {
+        if spec.tool != name || spec.os != os {
+            continue;
+        }
+        for dir in &spec.dirs {
+            let input = crate::domain::scanner::resolver::TieredInput::from(dir);
+            let r = crate::domain::scanner::resolver::resolve_input(input);
+            out.push(crate::domain::models::ResolvedDirInfo {
+                dir_type: parse_dir_type(&dir.dir_type),
+                path: r.path.to_string_lossy().to_string(),
+                source: r.source,
+                exists: r.exists,
+                probe_id: r.probe_id,
+            });
+        }
+    }
+    Ok(out)
+}
+
+fn parse_dir_type(s: &str) -> crate::domain::models::DirType {
+    serde_json::from_str(&format!("\"{}\"", s)).unwrap_or(crate::domain::models::DirType::Cache)
 }
 
 // ───────────────────────── dashboard ─────────────────────────
@@ -627,6 +694,24 @@ pub async fn tool_specs_import(json: String) -> AppResult<()> {
         .map_err(|e| AppError::CheckFailed(format!("无效的组件配置 JSON: {}", e)))?;
     crate::domain::scanner::specs::validate(&specs)?;
     crate::domain::scanner::specs::save(&specs)
+}
+
+// ───────────────────────── cleanup (batch 2) ─────────────────────────
+
+/// Read-only cleanup preview (R2-01): reports what WOULD be cleaned (file
+/// count, estimated bytes, risk level) without touching the directory.
+/// Data-level and missing dirs yield `allowed=false` + reason, not errors.
+#[tauri::command]
+pub async fn cleanup_preview(
+    state: State<'_, Arc<AppState>>,
+    tool: ToolType,
+    path: Option<String>,
+) -> AppResult<CleanupPreview> {
+    let (protected, timeout) = {
+        let s = state.settings.read();
+        (s.protected_paths.clone(), s.scan_timeout_seconds as u64)
+    };
+    Ok(crate::domain::cleanup::preview::preview(tool, path, &protected, timeout))
 }
 
 // ───────────────────────── request/report DTOs ─────────────────────────

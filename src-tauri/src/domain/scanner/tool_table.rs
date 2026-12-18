@@ -12,6 +12,8 @@ pub struct DirSpec {
     pub env_override: Option<String>,
     /// Config key name used when rewriting official config.
     pub config_key: Option<String>,
+    /// Probe whitelist reference for the resolver (batch 3).
+    pub probe_id: Option<String>,
 }
 
 /// Capability entry for one development tool.
@@ -67,6 +69,7 @@ pub fn tool_table_builtin() -> Vec<ToolCapability> {
                 default_path: "%LOCALAPPDATA%\\Docker".into(),
                 env_override: None,
                 config_key: Some("data-root".into()),
+                probe_id: None,
             }],
         },
         ToolCapability {
@@ -80,6 +83,7 @@ pub fn tool_table_builtin() -> Vec<ToolCapability> {
                 default_path: "%USERPROFILE%\\.m2\\repository".into(),
                 env_override: None,
                 config_key: Some("localRepository".into()),
+                probe_id: None,
             }],
         },
         ToolCapability {
@@ -93,6 +97,7 @@ pub fn tool_table_builtin() -> Vec<ToolCapability> {
                 default_path: "%USERPROFILE%\\.gradle".into(),
                 env_override: Some("GRADLE_USER_HOME".into()),
                 config_key: Some("gradle.user.home".into()),
+                probe_id: None,
             }],
         },
         ToolCapability {
@@ -115,12 +120,14 @@ pub fn tool_table_builtin() -> Vec<ToolCapability> {
                     default_path: "%APPDATA%\\npm-cache".into(),
                     env_override: Some("npm_config_cache".into()),
                     config_key: Some("cache".into()),
+                    probe_id: None,
                 },
                 DirSpec {
                     dir_type: DirType::Dependency,
                     default_path: "%APPDATA%\\npm".into(),
                     env_override: Some("npm_config_prefix".into()),
                     config_key: Some("prefix".into()),
+                    probe_id: None,
                 },
             ],
         },
@@ -135,6 +142,7 @@ pub fn tool_table_builtin() -> Vec<ToolCapability> {
                 default_path: "%LOCALAPPDATA%\\pnpm\\store".into(),
                 env_override: Some("PNPM_HOME".into()),
                 config_key: Some("store-dir".into()),
+                probe_id: None,
             }],
         },
         ToolCapability {
@@ -148,6 +156,7 @@ pub fn tool_table_builtin() -> Vec<ToolCapability> {
                 default_path: "%LOCALAPPDATA%\\pip\\Cache".into(),
                 env_override: Some("PIP_CACHE_DIR".into()),
                 config_key: Some("cache-dir".into()),
+                probe_id: None,
             }],
         },
         ToolCapability {
@@ -161,6 +170,7 @@ pub fn tool_table_builtin() -> Vec<ToolCapability> {
                 default_path: "%USERPROFILE%\\.cargo\\registry".into(),
                 env_override: Some("CARGO_HOME".into()),
                 config_key: Some("CARGO_HOME".into()),
+                probe_id: None,
             }],
         },
         ToolCapability {
@@ -174,6 +184,7 @@ pub fn tool_table_builtin() -> Vec<ToolCapability> {
                 default_path: "%LOCALAPPDATA%\\Packages\\CanonicalGroupLimited.UbuntuonWindows_79rhkp1fndgsc\\LocalState".into(),
                 env_override: None,
                 config_key: None,
+                probe_id: None,
             }],
         },
     ]
@@ -203,6 +214,7 @@ pub fn tool_table() -> Vec<ToolCapability> {
                         default_path: d.path.clone(),
                         env_override: d.env_override.clone(),
                         config_key: d.config_key.clone(),
+                        probe_id: d.probe_id.clone(),
                     })
                     .collect(),
             })

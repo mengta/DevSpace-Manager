@@ -26,6 +26,72 @@ export enum DirType {
   Data = "Data",
 }
 
+export enum ScanStatus {
+  Completed = "Completed",
+  Partial = "Partial",
+  Timeout = "Timeout",
+}
+
+export enum ResolveSource {
+  Env = "Env",
+  Probed = "Probed",
+  Inferred = "Inferred",
+}
+
+export enum RiskLevel {
+  Safe = "Safe",
+  Dependency = "Dependency",
+  Data = "Data",
+}
+
+export enum CleanupItemStatus {
+  Success = "Success",
+  Failed = "Failed",
+  Skipped = "Skipped",
+}
+
+/** Extended cleanup report (T2-03): truthful counts + shell measurement. */
+export interface CleanupReport {
+  mode: string;
+  removed_files: number;
+  removed_bytes: number;
+  failed_files: number;
+  output: string;
+  external_interference: boolean;
+  measured_before_bytes: number | null;
+  measured_after_bytes: number | null;
+}
+
+/** Read-only cleanup preview (R2-01). */
+export interface CleanupPreview {
+  tool: ToolType;
+  path: string;
+  exists: boolean;
+  file_count: number;
+  estimated_bytes: number;
+  risk_level: RiskLevel;
+  allowed: boolean;
+  reason: string | null;
+}
+
+/** One entry of a (batch) cleanup execution request (R2-03). */
+export interface CleanupRequest {
+  tool: ToolType;
+  path: string | null;
+  confirm: boolean;
+}
+
+/** Per-item result of a batch cleanup. */
+export interface CleanupItemReport {
+  tool: ToolType;
+  path: string;
+  status: CleanupItemStatus;
+  strategy: string;
+  risk_level: RiskLevel;
+  report: CleanupReport | null;
+  skip_reason: string | null;
+}
+
 export enum MigrationMethod {
   OfficialConfig = "OfficialConfig",
   Junction = "Junction",
@@ -121,6 +187,22 @@ export interface ManagedDirectory {
   not_migratable_reason: string | null;
   migrated_to: string | null;
   config_key: string | null;
+  /** R1-09: `null` when unresolvable (excluded from per-drive stats). */
+  drive_letter: string | null;
+  /** R1-11: whether the size statistics are complete. */
+  scan_status: ScanStatus;
+  /** R3-12: how the path was resolved. */
+  resolve_source: ResolveSource;
+}
+
+/** Result of the `dir_clear` command (T1-05). */
+export interface DirClearResult {
+  path: string;
+  tool: ToolType;
+  dir_type: DirType;
+  removed_files: number;
+  removed_bytes: number;
+  failed_files: number;
 }
 
 export interface MigrationTask {
@@ -198,6 +280,14 @@ export interface DiskStrategy {
   excluded_paths: string[];
   protected_paths: string[];
   snapshot_enabled: boolean;
+  /** R3-01: extra discovery roots beyond the fixed five. */
+  discovery_roots: string[];
+  /** Q2: minimum size for an unknown directory to be listed (default 1 GB). */
+  discovery_unknown_threshold_bytes: number;
+  /** Q2: how many largest subdirectories to show (default 10). */
+  discovery_top_subdirs: number;
+  /** Q3: discovery scan concurrency limit (default 4, max 8). */
+  discovery_max_concurrency: number;
 }
 
 export interface AdminStatus {

@@ -2,9 +2,10 @@ import { describe, it, expect } from "vitest";
 import { ErrorCode, describeError, type AppError } from "@/types/error";
 
 describe("ErrorCode", () => {
-  it("has 12 error codes", () => {
+  it("has 13 error codes", () => {
     const codes = Object.values(ErrorCode);
-    expect(codes).toHaveLength(12);
+    expect(codes).toHaveLength(13);
+    expect(ErrorCode.SAFETY_REJECTED).toBe("SAFETY_REJECTED");
   });
 
   it("codes are uppercase with underscores", () => {
@@ -86,6 +87,12 @@ describe("describeError", () => {
   it("maps TOOL_UNHEALTHY to Chinese", () => {
     const msg = describeError(makeError(ErrorCode.TOOL_UNHEALTHY, "docker not running"));
     expect(msg).toContain("开发工具不可用");
+  });
+
+  it("maps SAFETY_REJECTED to Chinese", () => {
+    const msg = describeError(makeError(ErrorCode.SAFETY_REJECTED, "WSL data dir"));
+    expect(msg).toContain("安全策略拒绝");
+    expect(msg).toContain("WSL data dir");
   });
 
   it("falls back to message for unknown code", () => {

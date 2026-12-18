@@ -121,6 +121,11 @@ pub fn run() {
             api::commands::env_restore,
             api::commands::env_cleanup,
             api::commands::dir_clear,
+            // cleanup (batch 2)
+            api::commands::cleanup_preview,
+            api::commands::cleanup_execute,
+            // resolver (batch 3)
+            api::commands::resolve_tool_paths,
             // dashboard
             api::commands::dashboard_overview,
             // onboarding

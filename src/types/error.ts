@@ -14,6 +14,7 @@ export const ErrorCode = {
   IO_ERROR: "IO_ERROR",
   DB_ERROR: "DB_ERROR",
   TOOL_UNHEALTHY: "TOOL_UNHEALTHY",
+  SAFETY_REJECTED: "SAFETY_REJECTED",
 } as const;
 
 export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode];
@@ -50,6 +51,8 @@ export function describeError(err: AppError): string {
       return `本地数据库错误：${err.message}`;
     case ErrorCode.TOOL_UNHEALTHY:
       return `开发工具不可用：${err.message}`;
+    case ErrorCode.SAFETY_REJECTED:
+      return `安全策略拒绝该操作：${err.message}`;
     default:
       return err.message || "未知错误";
   }

@@ -6,4 +6,20 @@ import type { VerifyLevel } from "./VerifyLevel";
 /**
  * Disk strategy & global settings persisted to settings.json.
  */
-export type DiskStrategy = { default_target_drive: string | null, default_method: MigrationMethod, default_verify_level: VerifyLevel, alert_threshold_percent: number, snapshot_retention: number, log_level: LogLevel, log_retention_days: number, dashboard_refresh_seconds: number, scan_timeout_seconds: number, deep_scan_enabled: boolean, excluded_paths: Array<string>, protected_paths: Array<string>, snapshot_enabled: boolean, };
+export type DiskStrategy = { default_target_drive: string | null, default_method: MigrationMethod, default_verify_level: VerifyLevel, alert_threshold_percent: number, snapshot_retention: number, log_level: LogLevel, log_retention_days: number, dashboard_refresh_seconds: number, scan_timeout_seconds: number, deep_scan_enabled: boolean, excluded_paths: Array<string>, protected_paths: Array<string>, snapshot_enabled: boolean, 
+/**
+ * Extra roots for the discovery scan, in addition to the fixed five (R3-01).
+ */
+discovery_roots: Array<string>, 
+/**
+ * Minimum size for an unknown directory to be listed (Q2: default 1 GB).
+ */
+discovery_unknown_threshold_bytes: bigint, 
+/**
+ * How many largest subdirectories to show for an unknown dir (Q2: 10).
+ */
+discovery_top_subdirs: number, 
+/**
+ * Discovery scan concurrency limit, clamped to 1..=8 (Q3: default 4).
+ */
+discovery_max_concurrency: number, };

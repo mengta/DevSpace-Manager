@@ -31,17 +31,17 @@ pub fn overview(
     }
     env_usage.sort_by(|a, b| b.size_bytes.cmp(&a.size_bytes));
 
-    // Releasable estimate: sum of usage on the system disk that could move.
+    // Releasable estimate: ONLY directories actually on the system drive
+    // (R1-10 — the old "attribute everything to C:" approximation is gone).
     let system_disk = disks.iter().find(|d| d.is_system);
     let releasable_bytes: u64 = if let Some(sys) = system_disk {
-        env_usage
-            .iter()
-            .filter(|u| {
-                // Approximation: usage attributed to the system drive.
-                sys.total_bytes > 0 && u.size_bytes > 0
-            })
-            .map(|u| u.size_bytes)
-            .sum()
+        // Legacy rows without a drive letter get one from their path first;
+        // unresolvable rows stay NULL and are excluded (R1-09/10).
+        crate::services::scan::backfill_drive_letters(conn);
+        let mut stmt = conn.prepare(
+            "SELECT COALESCE(SUM(size_bytes), 0) FROM scan_cache WHERE drive_letter = ?1",
+        )?;
+        stmt.query_row(rusqlite::params![sys.drive_letter.to_uppercase()], |r| r.get(0))?
     } else {
         0
     };
@@ -125,4 +125,83 @@ fn parse<T: serde::de::DeserializeOwned>(s: String) -> T {
         // Fallback for enums that don't deserialize from the string form.
         serde_json::from_str(&s).unwrap_or_else(|_| panic!("cannot parse {}", s))
     })
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn disk(letter: &str, is_system: bool) -> DiskInfo {
+        DiskInfo {
+            drive_letter: letter.into(),
+            label: String::new(),
+            total_bytes: 1_000_000,
+            free_bytes: 500_000,
+            file_system: "NTFS".into(),
+            is_system,
+            unavailable: false,
+        }
+    }
+
+    fn seeded_mem_db() -> Connection {
+        let conn = Connection::open_in_memory().unwrap();
+        crate::infra::store::sqlite::run_migrations(&conn).unwrap();
+        let rows = [
+            // (tool, dir_type, path, size, drive_letter)
+            ("Maven", "Dependency", "C:\\Users\\X\\.m2\\repository", 10, Some("C")),
+            ("Gradle", "Cache", "C:\\Users\\X\\.gradle", 20, Some("C")),
+            ("Docker", "Data", "E:\\DockerData", 30, Some("E")),
+            ("Cargo", "Cache", "C:\\Users\\X\\.cargo\\registry", 5, None), // legacy: resolvable
+            ("Temp", "Cache", "weird-no-drive", 40, None),                 // unresolvable
+        ];
+        for (tool, dir_type, path, size, drive) in rows {
+            conn.execute(
+                "INSERT INTO scan_cache (tool, dir_type, path, size_bytes, installed, migratable, not_migratable_reason, scanned_at, drive_letter)
+                 VALUES (?1, ?2, ?3, ?4, 1, 1, NULL, 1, ?5)",
+                rusqlite::params![tool, dir_type, path, size, drive],
+            )
+            .unwrap();
+        }
+        conn
+    }
+
+    #[test]
+    fn releasable_counts_only_system_drive_directories() {
+        let conn = seeded_mem_db();
+        let disks = vec![disk("C", true), disk("D", false)];
+        let overview = overview(&conn, &disks, 15, 60).unwrap();
+        // Only the C: rows (10 + 20 + the resolvable legacy 5) count;
+        // E: data and the unresolvable row are excluded (R1-10).
+        assert_eq!(overview.releasable_bytes, 35);
+    }
+
+    #[test]
+    fn releasable_is_zero_without_a_system_disk() {
+        let conn = seeded_mem_db();
+        let disks = vec![disk("D", false)];
+        let overview = overview(&conn, &disks, 15, 60).unwrap();
+        assert_eq!(overview.releasable_bytes, 0);
+    }
+
+    #[test]
+    fn legacy_rows_get_backfilled_during_overview() {
+        let conn = seeded_mem_db();
+        let disks = vec![disk("C", true)];
+        let _ = overview(&conn, &disks, 15, 60).unwrap();
+        let d: Option<String> = conn
+            .query_row(
+                "SELECT drive_letter FROM scan_cache WHERE path = 'C:\\Users\\X\\.cargo\\registry'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(d.as_deref(), Some("C"), "legacy row must be backfilled (R1-09)");
+        let d: Option<String> = conn
+            .query_row(
+                "SELECT drive_letter FROM scan_cache WHERE path = 'weird-no-drive'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert!(d.is_none(), "unresolvable row stays NULL and is excluded");
+    }
 }

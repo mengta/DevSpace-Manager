@@ -100,6 +100,9 @@ mod tests {
             not_migratable_reason: None,
             migrated_to: None,
             config_key: None,
+            drive_letter: None,
+            scan_status: crate::domain::models::ScanStatus::Completed,
+            resolve_source: crate::domain::models::ResolveSource::Inferred,
         };
         let d = disk(1_000_000, "NTFS");
         check_migratable(&mut dir, &d, MigrationMethod::Junction, &["C:\\Windows".into()], false).unwrap();
@@ -120,6 +123,9 @@ mod tests {
             not_migratable_reason: None,
             migrated_to: None,
             config_key: None,
+            drive_letter: None,
+            scan_status: crate::domain::models::ScanStatus::Completed,
+            resolve_source: crate::domain::models::ResolveSource::Inferred,
         };
         let d = disk(1_000_000, "FAT32");
         check_migratable(&mut dir, &d, MigrationMethod::Junction, &[], false).unwrap();

@@ -43,9 +43,11 @@ pub fn open_db() -> AppResult<Connection> {
 }
 
 /// Current schema version.
-const SCHEMA_VERSION: u32 = 1;
+const SCHEMA_VERSION: u32 = 2;
 
-fn run_migrations(conn: &Connection) -> AppResult<()> {
+/// Apply the migration ladder to an already-open connection (exposed for
+/// tests that build in-memory databases).
+pub(crate) fn run_migrations(conn: &Connection) -> AppResult<()> {
     conn.execute_batch(
         "CREATE TABLE IF NOT EXISTS schema_version (
             version INTEGER PRIMARY KEY,
@@ -63,6 +65,10 @@ fn run_migrations(conn: &Connection) -> AppResult<()> {
         create_v1(conn)?;
         mark_version(conn, 1)?;
     }
+    if current < 2 {
+        migrate_v2(conn)?;
+        mark_version(conn, 2)?;
+    }
     Ok(())
 }
 
@@ -76,7 +82,7 @@ fn mark_version(conn: &Connection, v: u32) -> AppResult<()> {
 }
 
 /// V1 schema: all tables required by the domain layer.
-fn create_v1(conn: &Connection) -> AppResult<()> {
+pub(crate) fn create_v1(conn: &Connection) -> AppResult<()> {
     conn.execute_batch(
         "
         CREATE TABLE IF NOT EXISTS migration_tasks (
@@ -182,6 +188,50 @@ fn create_v1(conn: &Connection) -> AppResult<()> {
     Ok(())
 }
 
+/// V2 migration (T1-06): scan_cache gains drive attribution + scan status
+/// columns, backfills drive letters, and pre-creates the discovery tables
+/// (batch 3 reuses them without a schema bump). Whole migration wrapped in a
+/// transaction: any failure rolls back to the v1 schema intact (5.1).
+pub(crate) fn migrate_v2(conn: &Connection) -> AppResult<()> {
+    let tx = conn.unchecked_transaction()?;
+    tx.execute_batch(
+        "
+        ALTER TABLE scan_cache ADD COLUMN drive_letter TEXT;
+        ALTER TABLE scan_cache ADD COLUMN scan_status TEXT NOT NULL DEFAULT 'Completed';
+        ALTER TABLE scan_cache ADD COLUMN resolve_source TEXT NOT NULL DEFAULT 'Inferred';
+        UPDATE scan_cache SET drive_letter = upper(substr(path, 1, 1))
+            WHERE drive_letter IS NULL AND substr(path, 2, 1) == ':';
+
+        CREATE TABLE IF NOT EXISTS discovery_sessions (
+            id TEXT PRIMARY KEY,
+            started_at INTEGER NOT NULL,
+            finished_at INTEGER,
+            status TEXT NOT NULL,
+            roots_total INTEGER NOT NULL DEFAULT 0,
+            roots_done INTEGER NOT NULL DEFAULT 0,
+            incomplete_paths TEXT
+        );
+        CREATE TABLE IF NOT EXISTS discovery_results (
+            session_id TEXT NOT NULL,
+            path TEXT NOT NULL,
+            category TEXT NOT NULL,
+            tool TEXT,
+            dir_type TEXT,
+            size_bytes INTEGER NOT NULL DEFAULT 0,
+            file_count INTEGER NOT NULL DEFAULT 0,
+            max_mtime INTEGER,
+            subdirs_json TEXT,
+            scan_status TEXT NOT NULL DEFAULT 'Completed',
+            PRIMARY KEY (session_id, path)
+        );
+        CREATE INDEX IF NOT EXISTS idx_discovery_results_session
+            ON discovery_results (session_id);
+        ",
+    )?;
+    tx.commit()?;
+    Ok(())
+}
+
 /// Run inside a transaction. Commits if `f` returns Ok, rolls back on Err.
 pub fn transaction<F, T>(conn: &mut Connection, f: F) -> AppResult<T>
 where
@@ -211,5 +261,89 @@ mod tests {
             )
             .unwrap_or_else(|e| panic!("table {} missing: {}", table, e));
         }
+    }
+
+    fn mem() -> Connection {
+        let conn = Connection::open_in_memory().unwrap();
+        run_migrations(&conn).unwrap();
+        conn
+    }
+
+    #[test]
+    fn v2_adds_scan_cache_columns_and_discovery_tables() {
+        let conn = mem();
+        let mut cols: Vec<String> = Vec::new();
+        let mut stmt = conn.prepare("PRAGMA table_info(scan_cache)").unwrap();
+        let mut rows = stmt.query([]).unwrap();
+        while let Some(r) = rows.next().unwrap() {
+            cols.push(r.get::<_, String>(1).unwrap());
+        }
+        for col in ["drive_letter", "scan_status", "resolve_source"] {
+            assert!(cols.iter().any(|c| c == col), "scan_cache must have column {}", col);
+        }
+        for table in ["discovery_sessions", "discovery_results"] {
+            conn.query_row(&format!("SELECT COUNT(*) FROM {}", table), [], |r| r.get::<_, i64>(0))
+                .unwrap_or_else(|e| panic!("table {} missing: {}", table, e));
+        }
+    }
+
+    #[test]
+    fn migrations_are_idempotent() {
+        let conn = mem();
+        // Running the ladder again must not error (double ALTER guard).
+        run_migrations(&conn).unwrap();
+        run_migrations(&conn).unwrap();
+        let v: i64 = conn
+            .query_row("SELECT MAX(version) FROM schema_version", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(v, 2);
+    }
+
+    #[test]
+    fn v2_backfills_drive_letters_from_v1_rows() {
+        // Start from a bare v1 database with legacy rows (no new columns).
+        let conn = Connection::open_in_memory().unwrap();
+        create_v1(&conn).unwrap();
+        conn.execute(
+            "INSERT INTO scan_cache (tool, dir_type, path, size_bytes, installed, migratable, not_migratable_reason, scanned_at)
+             VALUES ('Maven', 'Dependency', 'D:\\m2\\repository', 100, 1, 1, NULL, 1)",
+            [],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO scan_cache (tool, dir_type, path, size_bytes, installed, migratable, not_migratable_reason, scanned_at)
+             VALUES ('Temp', 'Cache', 'weird-no-drive', 0, 1, 1, NULL, 1)",
+            [],
+        )
+        .unwrap();
+
+        run_migrations(&conn).unwrap();
+
+        let d: Option<String> = conn
+            .query_row(
+                "SELECT drive_letter FROM scan_cache WHERE path = 'D:\\m2\\repository'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(d.as_deref(), Some("D"), "drive letter must be backfilled uppercased");
+        // A row without a drive-shaped path stays NULL (read-side fallback).
+        let d: Option<String> = conn
+            .query_row(
+                "SELECT drive_letter FROM scan_cache WHERE path = 'weird-no-drive'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert!(d.is_none());
+        // Defaults are conservative: Completed / Inferred.
+        let (s, src): (String, String) = conn
+            .query_row(
+                "SELECT scan_status, resolve_source FROM scan_cache WHERE path = 'weird-no-drive'",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .unwrap();
+        assert_eq!((s.as_str(), src.as_str()), ("Completed", "Inferred"));
     }
 }

@@ -38,6 +38,178 @@ pub enum DirType {
     Data,
 }
 
+/// Completeness of a directory size scan (R1-11).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "../src/types/")]
+pub enum ScanStatus {
+    /// All entries were visited and counted.
+    #[default]
+    Completed,
+    /// Some entries failed to read (permission errors etc.); the size is a
+    /// lower bound.
+    Partial,
+    /// The scan hit the time limit; the size is the partial total collected
+    /// so far, never 0-pretending-unknown.
+    Timeout,
+}
+
+/// How a tool directory path was resolved (R3-12).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "../src/types/")]
+pub enum ResolveSource {
+    /// Resolved from a user-set environment variable.
+    Env,
+    /// Resolved by probing the tool itself (e.g. `pnpm store path`).
+    Probed,
+    /// Fell back to the built-in default path (best-effort guess).
+    #[default]
+    Inferred,
+}
+
+/// Cleanup risk tier (R2-05). Defaults derive from DirType; spec `risk`
+/// may upgrade (Dependency → Data) but never downgrade.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "../src/types/")]
+pub enum RiskLevel {
+    /// Rebuildable cache (npm cache, pip cache…): clears with one confirm.
+    Safe,
+    /// Dependencies (Maven repository…): needs a strong confirmation.
+    Dependency,
+    /// Tool data (WSL/Docker): never cleaned.
+    Data,
+}
+
+/// Read-only cleanup preview (R2-01, T2-04): what WOULD be cleaned, never
+/// touching the directory itself.
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "../src/types/")]
+pub struct CleanupPreview {
+    pub tool: ToolType,
+    /// Target directory the preview was computed for.
+    pub path: String,
+    pub exists: bool,
+    pub file_count: u64,
+    pub estimated_bytes: u64,
+    pub risk_level: RiskLevel,
+    /// `false` for data-level dirs, missing dirs and rejected paths.
+    pub allowed: bool,
+    /// Prohibition / rejection reason, when `allowed` is false.
+    pub reason: Option<String>,
+}
+
+/// Resolution details of one tool directory (R3-12): final path + source
+/// label for the frontend 「已探测/推断」 badges.
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "../src/types/")]
+pub struct ResolvedDirInfo {
+    pub dir_type: DirType,
+    pub path: String,
+    pub source: ResolveSource,
+    pub exists: bool,
+    pub probe_id: Option<String>,
+}
+
+/// Discovery result category (R3-03, design 2.1.3-D priority table).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "../src/types/")]
+pub enum DiscoverCategory {
+    /// Known tool cache dir (DirType::Cache hit) — cleanable.
+    CleanableCache,
+    /// Known tool dependency dir (DirType::Dependency hit).
+    MigratableDependency,
+    /// Known tool data dir, or a mixed-content ancestor (decision 8).
+    ManualJudgment,
+    /// Unknown directory ≥ threshold (Q2: 1 GB) — always "needs judgment".
+    UnknownLarge,
+}
+
+/// One subdirectory aggregate shown in unknown-dir details (R3-04).
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "../src/types/")]
+pub struct SubDirStat {
+    pub path: String,
+    pub size_bytes: u64,
+    pub file_count: u64,
+}
+
+/// Per-root aggregate of the discovery scan (R3-02).
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "../src/types/")]
+pub struct RootStat {
+    pub root: String,
+    pub size_bytes: u64,
+    pub file_count: u64,
+    pub status: ScanStatus,
+}
+
+/// One discovered directory (L1 under a root) with its classification.
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "../src/types/")]
+pub struct DiscoveredDirectory {
+    pub path: String,
+    pub root: String,
+    pub category: DiscoverCategory,
+    pub size_bytes: u64,
+    pub file_count: u64,
+    pub max_mtime: Option<i64>,
+    pub scan_status: ScanStatus,
+    pub matched_tool: Option<ToolType>,
+    /// Largest subdirectories (size desc, ≤ discovery_top_subdirs).
+    pub top_subdirs: Vec<SubDirStat>,
+}
+
+/// Full report of one discovery session (R3-03/R3-07).
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "../src/types/")]
+pub struct DiscoveryReport {
+    pub session_id: String,
+    /// Overall status: Partial when cancelled or any root incomplete.
+    pub status: ScanStatus,
+    pub roots: Vec<RootStat>,
+    pub directories: Vec<DiscoveredDirectory>,
+    pub incomplete_paths: Vec<String>,
+    pub started_at: i64,
+    pub finished_at: Option<i64>,
+}
+
+/// One entry of a (batch) cleanup execution request (R2-03, T2-05).
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "../src/types/")]
+pub struct CleanupRequest {
+    pub tool: ToolType,
+    /// Explicit target directory; `None` = the tool's Cache-type dirs.
+    #[serde(default)]
+    pub path: Option<String>,
+    /// Dependency-level items require `confirm=true` (R1-06).
+    #[serde(default)]
+    pub confirm: bool,
+}
+
+/// Per-item result of a batch cleanup (R2-03).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "../src/types/")]
+pub enum CleanupItemStatus {
+    Success,
+    Failed,
+    Skipped,
+}
+
+/// Report for one cleanup item; failures/skips never abort the batch.
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "../src/types/")]
+pub struct CleanupItemReport {
+    pub tool: ToolType,
+    pub path: String,
+    pub status: CleanupItemStatus,
+    /// Strategy descriptor, e.g. `delete_stale (>30d)` or `shell:npm_cache_clean`.
+    pub strategy: String,
+    pub risk_level: RiskLevel,
+    /// Present for Success (and Failed when the failure happened mid-run).
+    pub report: Option<crate::domain::cleanup::CleanupReport>,
+    /// Why the item was skipped / why it failed.
+    pub skip_reason: Option<String>,
+}
+
 /// Migration strategies. Ordered by preference when recommendable.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export, export_to = "../src/types/")]
@@ -175,6 +347,15 @@ pub struct ManagedDirectory {
     pub not_migratable_reason: Option<String>,
     pub migrated_to: Option<String>,
     pub config_key: Option<String>,
+    /// Drive letter the directory currently lives on (R1-09). `None` when the
+    /// path does not look like `X:\...` or the value has not been backfilled.
+    pub drive_letter: Option<String>,
+    /// Whether the size statistics are complete (R1-11).
+    #[serde(default)]
+    pub scan_status: ScanStatus,
+    /// How the path was resolved (R3-12).
+    #[serde(default)]
+    pub resolve_source: ResolveSource,
 }
 
 /// A migration task record.
@@ -273,6 +454,30 @@ pub struct DiskStrategy {
     pub excluded_paths: Vec<String>,
     pub protected_paths: Vec<String>,
     pub snapshot_enabled: bool,
+    /// Extra roots for the discovery scan, in addition to the fixed five (R3-01).
+    #[serde(default)]
+    pub discovery_roots: Vec<String>,
+    /// Minimum size for an unknown directory to be listed (Q2: default 1 GB).
+    #[serde(default = "default_discovery_unknown_threshold_bytes")]
+    pub discovery_unknown_threshold_bytes: u64,
+    /// How many largest subdirectories to show for an unknown dir (Q2: 10).
+    #[serde(default = "default_discovery_top_subdirs")]
+    pub discovery_top_subdirs: u32,
+    /// Discovery scan concurrency limit, clamped to 1..=8 (Q3: default 4).
+    #[serde(default = "default_discovery_max_concurrency")]
+    pub discovery_max_concurrency: u32,
+}
+
+fn default_discovery_unknown_threshold_bytes() -> u64 {
+    1024 * 1024 * 1024 // 1 GB
+}
+
+fn default_discovery_top_subdirs() -> u32 {
+    10
+}
+
+fn default_discovery_max_concurrency() -> u32 {
+    4
 }
 
 impl Default for DiskStrategy {
@@ -291,13 +496,27 @@ impl Default for DiskStrategy {
             excluded_paths: Vec::new(),
             protected_paths: default_protected_paths(),
             snapshot_enabled: true,
+            discovery_roots: Vec::new(),
+            discovery_unknown_threshold_bytes: default_discovery_unknown_threshold_bytes(),
+            discovery_top_subdirs: default_discovery_top_subdirs(),
+            discovery_max_concurrency: default_discovery_max_concurrency(),
         }
     }
 }
 
+/// Extract the drive letter from an `X:\...`-shaped path, uppercased (R1-09).
+/// Returns `None` for relative paths, UNC paths and other drive-less forms.
+pub fn drive_letter_of(path: &str) -> Option<String> {
+    let b = path.as_bytes();
+    if b.len() >= 2 && b[1] == b':' && b[0].is_ascii_alphabetic() {
+        Some((b[0] as char).to_ascii_uppercase().to_string())
+    } else {
+        None
+    }
+}
+
 /// Default protected paths (system critical + user documents).
-pub fn default_protected_paths() -> Vec<String> {
-    vec![
+pub fn default_protected_paths() -> Vec<String> {    vec![
         "C:\\Windows".to_string(),
         "C:\\Program Files".to_string(),
         "C:\\Program Files (x86)".to_string(),
@@ -375,6 +594,20 @@ pub struct DashboardOverview {
 pub struct EnvUsage {
     pub tool: ToolType,
     pub size_bytes: u64,
+}
+
+/// Result of a `dir_clear` command (T1-05): structured instead of a text
+/// summary so the frontend can surface per-file failures (R1-12).
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "../src/types/")]
+pub struct DirClearResult {
+    /// Normalized path the deletion actually ran on.
+    pub path: String,
+    pub tool: ToolType,
+    pub dir_type: DirType,
+    pub removed_files: u64,
+    pub removed_bytes: u64,
+    pub failed_files: u64,
 }
 
 /// A migration suggestion surfaced by onboarding.

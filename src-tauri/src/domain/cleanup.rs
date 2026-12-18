@@ -1,17 +1,45 @@
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::domain::models::ToolType;
 
+/// Safety guard chain for destructive directory operations (T1-04).
+pub mod guard;
+
+/// Built-in whitelist registry for shell cleanup actions and probe commands.
+pub mod actions;
+
+/// Read-only cleanup preview (T2-04, R2-01).
+pub mod preview;
+
+/// Batch cleanup executor (T2-05, R2-03).
+pub mod execute;
+
 /// Result summary of a cleanup run.
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, ts_rs::TS)]
+#[ts(export, export_to = "../src/types/")]
 pub struct CleanupReport {
     pub mode: String,
     pub removed_files: u64,
     pub removed_bytes: u64,
+    /// Files that failed to delete (R1-12); failures never inflate removals.
+    #[serde(default)]
+    pub failed_files: u64,
     pub output: String,
+    /// True when the before/after byte diff went negative — an external
+    /// process changed the directory during the cleanup (Q7: no locks, just
+    /// flag it).
+    #[serde(default)]
+    pub external_interference: bool,
+    /// Byte measurement taken before a shell cleanup ran (R2-02); `None`
+    /// when the action has no measurement source (docker prune, D2).
+    #[serde(default)]
+    pub measured_before_bytes: Option<u64>,
+    /// Byte measurement taken after a shell cleanup ran.
+    #[serde(default)]
+    pub measured_after_bytes: Option<u64>,
 }
 
 /// Resolve the cache directories of a tool from the spec (env override wins).
@@ -56,30 +84,49 @@ pub(crate) fn expand_vars(path: &str) -> String {
     out
 }
 
+/// Result of a delete operation: counts reflect ONLY what actually got
+/// removed — failures are counted in `failed_files`, never pre-accumulated
+/// (R1-12, NFR-04).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct DeleteOutcome {
+    pub removed_files: u64,
+    pub removed_bytes: u64,
+    pub failed_files: u64,
+}
+
 /// Delete files older than `max_age_days` under `dir`, then prune emptied
-/// sub-directories (the root itself is kept).
-pub(crate) fn delete_stale_in(dir: &Path, max_age_days: u32) -> (u64, u64) {
+/// sub-directories (the root itself is kept). Counts are recorded only after
+/// a deletion succeeds; failures keep the file and count as `failed_files`.
+pub(crate) fn delete_stale_in(dir: &Path, max_age_days: u32) -> DeleteOutcome {
     let cutoff = SystemTime::now() - Duration::from_secs(max_age_days as u64 * 86400);
     let walker =
         walkdir::WalkDir::new(dir).follow_links(false).into_iter().filter_map(|e| e.ok());
-    let mut stale: Vec<PathBuf> = Vec::new();
-    let mut removed_files = 0u64;
-    let mut removed_bytes = 0u64;
+    let mut stale: Vec<(PathBuf, u64)> = Vec::new();
     for entry in walker {
         if entry.file_type().is_file() {
             if let Ok(meta) = entry.metadata() {
                 if let Ok(modified) = meta.modified() {
                     if modified < cutoff {
-                        removed_bytes += meta.len();
-                        removed_files += 1;
-                        stale.push(entry.path().to_path_buf());
+                        stale.push((entry.path().to_path_buf(), meta.len()));
                     }
                 }
             }
         }
     }
-    for p in &stale {
-        let _ = std::fs::remove_file(p);
+    let mut outcome = DeleteOutcome::default();
+    for (p, size) in &stale {
+        match std::fs::remove_file(p) {
+            Ok(()) => {
+                outcome.removed_files += 1;
+                outcome.removed_bytes += size;
+            }
+            Err(_) => {
+                // Read-only attr / held by a process / permission denied:
+                // the file stays and the failure is counted, not skipped
+                // silently (R1-12).
+                outcome.failed_files += 1;
+            }
+        }
     }
     // Prune empty directories bottom-up (never the root).
     let mut dirs: Vec<PathBuf> = walkdir::WalkDir::new(dir)
@@ -95,14 +142,14 @@ pub(crate) fn delete_stale_in(dir: &Path, max_age_days: u32) -> (u64, u64) {
             let _ = std::fs::remove_dir(&p); // only succeeds when empty
         }
     }
-    (removed_files, removed_bytes)
+    outcome
 }
 
 /// Delete EVERY file under `dir` regardless of age, then prune emptied
 /// sub-directories. The root directory itself is always kept so tools that
 /// still reference the path keep working. Files locked by a running process
-/// are skipped (a partial clear is safe). Returns (files, bytes).
-pub(crate) fn clear_dir_contents(dir: &Path) -> (u64, u64) {
+/// are skipped and counted as failures (a partial clear is safe).
+pub(crate) fn clear_dir_contents(dir: &Path) -> DeleteOutcome {
     let walker =
         walkdir::WalkDir::new(dir).follow_links(false).into_iter().filter_map(|e| e.ok());
     let mut candidates: Vec<(PathBuf, u64)> = Vec::new();
@@ -113,14 +160,16 @@ pub(crate) fn clear_dir_contents(dir: &Path) -> (u64, u64) {
             }
         }
     }
-    let mut removed_files = 0u64;
-    let mut removed_bytes = 0u64;
+    let mut outcome = DeleteOutcome::default();
     for (p, size) in &candidates {
-        // Files locked by a running process fail here and are skipped —
-        // a partial clear is safe.
-        if std::fs::remove_file(p).is_ok() {
-            removed_files += 1;
-            removed_bytes += size;
+        // Files locked by a running process / read-only fail here and are
+        // counted as failures — a partial clear is safe.
+        match std::fs::remove_file(p) {
+            Ok(()) => {
+                outcome.removed_files += 1;
+                outcome.removed_bytes += size;
+            }
+            Err(_) => outcome.failed_files += 1,
         }
     }
     // Prune empty directories bottom-up (never the root).
@@ -137,7 +186,7 @@ pub(crate) fn clear_dir_contents(dir: &Path) -> (u64, u64) {
             let _ = std::fs::remove_dir(&p); // only succeeds when empty
         }
     }
-    (removed_files, removed_bytes)
+    outcome
 }
 
 #[cfg(test)]
@@ -162,13 +211,52 @@ mod tests {
             .unwrap();
         drop(f);
 
-        let (files, bytes) = delete_stale_in(&dir, 30);
-        assert_eq!(files, 1, "only the stale file is removed");
-        assert_eq!(bytes, 4096);
+        let outcome = delete_stale_in(&dir, 30);
+        assert_eq!(outcome.removed_files, 1, "only the stale file is removed");
+        assert_eq!(outcome.removed_bytes, 4096);
+        assert_eq!(outcome.failed_files, 0);
         assert!(!old.exists(), "stale file must be gone");
         assert!(fresh.exists(), "fresh file must be kept");
         assert!(dir.exists(), "root must never be pruned");
         assert!(!sub.exists(), "emptied sub-directory must be pruned");
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn delete_stale_counts_failures_without_inflating_removed() {
+        let dir = std::env::temp_dir().join("devspace_cleanup_readonly_test");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let blocked = dir.join("blocked.bin");
+        std::fs::write(&blocked, vec![b'a'; 4096]).unwrap();
+
+        #[cfg(windows)]
+        {
+            use std::os::windows::fs::OpenOptionsExt;
+            // An exclusive handle makes remove_file fail with a sharing
+            // violation — a deterministic way to inject a deletion failure
+            // (stable API; PermissionsExt went unstable on newer std).
+            let guard = std::fs::OpenOptions::new()
+                .read(true)
+                .share_mode(0)
+                .open(&blocked)
+                .unwrap();
+            let outcome = delete_stale_in(&dir, 0);
+            drop(guard);
+            assert_eq!(outcome.failed_files, 1, "the undeletable file is counted");
+            assert_eq!(outcome.removed_files, 0, "failures must not inflate removals");
+            assert_eq!(outcome.removed_bytes, 0, "failed bytes must not be counted");
+            assert!(blocked.exists(), "failed file must stay");
+        }
+        #[cfg(not(windows))]
+        {
+            // On unix a normal file in TEMP is deletable; the contract then
+            // is plain success.
+            let outcome = delete_stale_in(&dir, 0);
+            assert_eq!(outcome.removed_files, 1);
+            assert_eq!(outcome.failed_files, 0);
+        }
 
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -191,9 +279,10 @@ mod tests {
         std::fs::write(dir.join("a.txt"), vec![b'x'; 100]).unwrap();
         std::fs::write(sub.join("b.txt"), vec![b'y'; 200]).unwrap();
 
-        let (files, bytes) = clear_dir_contents(&dir);
-        assert_eq!(files, 2, "every file is removed");
-        assert_eq!(bytes, 300);
+        let outcome = clear_dir_contents(&dir);
+        assert_eq!(outcome.removed_files, 2, "every file is removed");
+        assert_eq!(outcome.removed_bytes, 300);
+        assert_eq!(outcome.failed_files, 0);
         assert!(dir.exists(), "root must be kept");
         assert!(!dir.join("a.txt").exists());
         assert!(!sub.join("b.txt").exists());
